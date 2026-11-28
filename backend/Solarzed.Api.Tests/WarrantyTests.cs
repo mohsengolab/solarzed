@@ -74,13 +74,15 @@ public class WarrantyTests
         Assert.NotNull(WarrantyService.CheckFilmLength(sides, null, null));          // meters are required
         Assert.NotNull(WarrantyService.CheckFilmLength(sides, 2m, null));            // 4 × 80 cm = 3.2 m
         Assert.Null(WarrantyService.CheckFilmLength(sides, 3.2m, null));
-        Assert.NotNull(WarrantyService.CheckFilmLength(["rear"], 1m, 50m));         // every install uses at least 3.2 m
-        Assert.Null(WarrantyService.CheckFilmLength(["rear"], 3.2m, 50m));
+        Assert.Null(WarrantyService.CheckFilmLength(["left-front", "right-front"], 1.6m, null)); // two side windows: 1.6 m is enough
+        Assert.NotNull(WarrantyService.CheckFilmLength(["left-front", "right-front"], 1.5m, null));
+        Assert.NotNull(WarrantyService.CheckFilmLength(["rear"], 0.9m, 50m));       // rear glass takes 1 m
+        Assert.Null(WarrantyService.CheckFilmLength(["rear"], 1m, 50m));
         Assert.NotNull(WarrantyService.CheckFilmLength([.. sides, "rear", "windshield"], 3.2m, 100m)); // 6 glasses need 5.2 m
         Assert.Null(WarrantyService.CheckFilmLength([.. sides, "rear", "windshield"], 5.2m, 100m));
         Assert.NotNull(WarrantyService.CheckFilmLength(["windshield"], 5m, 50m));    // the windshield needs a roll 1 m wide
-        Assert.Null(WarrantyService.CheckFilmLength(["windshield"], 3.2m, 100m));
-        Assert.Null(WarrantyService.CheckFilmLength(["windshield"], 3.2m, null));    // width not recorded
+        Assert.Null(WarrantyService.CheckFilmLength(["windshield"], 1m, 100m));
+        Assert.Null(WarrantyService.CheckFilmLength(["windshield"], 1m, null));    // width not recorded
     }
 
     [Fact]

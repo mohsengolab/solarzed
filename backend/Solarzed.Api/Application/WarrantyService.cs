@@ -57,9 +57,6 @@ public static class WarrantyService
     /// <summary>The windshield needs film at least this wide (cm); a narrower roll cannot cover it.</summary>
     public const decimal WindshieldMinWidthCm = 100;
 
-    /// <summary>Least film any window-film installation uses: four side windows (user, 2026-11-28).</summary>
-    public const decimal MinFilmUsedM = 3.2m;
-
     /// <summary>
     /// Why the film used can't cover the selected glass, or null. The meters are required, must reach the sum of each
     /// glass's minimum length, and a windshield needs a roll at least 100 cm wide (when the roll's width is known).
@@ -69,9 +66,9 @@ public static class WarrantyService
         if (windows.Contains("windshield") && rollWidthCm is { } width && width < WindshieldMinWidthCm)
             return $"This roll is {width:0.##} cm wide; the windshield needs film at least {WindshieldMinWidthCm:0} cm wide.";
         if (usedM is not { } used || used <= 0) return "Enter the film used in meters.";
-        var needed = Math.Max(MinFilmUsedM, windows.Sum(w => MinGlassLengthCm.TryGetValue(w, out var cm) ? cm : 0) / 100m);
+        var needed = windows.Sum(w => MinGlassLengthCm.TryGetValue(w, out var cm) ? cm : 0) / 100m;
         if (used < needed)
-            return $"{used:0.##} m of film cannot cover the {windows.Length} selected windows; they need at least {needed:0.##} m.";
+            return $"{used:0.##} m of film cannot cover the {windows.Length} selected windows.";
         return null;
     }
 

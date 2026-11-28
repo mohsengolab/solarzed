@@ -28,8 +28,9 @@ export const MIN_GLASS_LENGTH: Record<string, number> = {
 };
 /** The windshield needs film at least this wide (cm). */
 export const WINDSHIELD_MIN_WIDTH = 100;
-/** Least film any window-film installation uses (four side windows), same as the server. */
-export const MIN_FILM_USED_M = 3.2;
+/** Least film (m) the selected glass takes: 0.8 m per side window, 1 m for each windshield. Same rule as the server. */
+export const minFilmUsedM = (selected: string[]) =>
+  Math.round(selected.reduce((sum, id) => sum + (MIN_GLASS_LENGTH[id] ?? 0), 0)) / 100;
 /** Selected when a window-film roll opens: the four side windows. */
 export const DEFAULT_WINDOWS = ["left-front", "right-front", "left-rear", "right-rear"];
 /** Why the windshield can't be picked for a roll this wide, or null. */
@@ -40,14 +41,14 @@ const GLASS_LABELS: Record<string, string> = Object.fromEntries(glass.map(([id, 
 /** English name of any glass or body panel id, to pass through t(). */
 export const AREA_LABELS: Record<string, string> = { ...GLASS_LABELS, ...PANEL_LABELS };
 
-/** Why the film used can't cover the selected glass, or null. Shown only when the form is sent. */
+/** Why the film used can't cover the selected glass, or null. Shown only when the form is sent, and it never names the minimum. */
 export function filmLengthProblem(selected: string[], usedM: string, rollWidthCm: number | null | undefined, t: (key: string, vars?: Record<string, string | number>) => string) {
   const narrow = selected.includes("windshield") ? windshieldProblem(rollWidthCm, t) : null;
   if (narrow) return narrow;
   const used = Number(usedM);
   if (!usedM.trim() || !(used > 0)) return t("Enter the film used in meters.");
-  const needed = Math.max(MIN_FILM_USED_M, selected.reduce((sum, id) => sum + (MIN_GLASS_LENGTH[id] ?? 0), 0) / 100);
-  if (used < needed) return t("You cannot register {n} windows with {m} m of film. They need at least {need} m.", { n: selected.length, m: used, need: needed });
+  const needed = minFilmUsedM(selected);
+  if (used < needed) return t("You cannot register {n} windows with {m} m of film.", { n: selected.length, m: used });
   return null;
 }
 

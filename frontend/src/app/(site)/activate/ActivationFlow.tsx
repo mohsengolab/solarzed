@@ -8,7 +8,7 @@ import PortalSignIn from "@/components/PortalSignIn";
 import ScanButton from "@/components/ScanButton";
 import { makeT, type T } from "@/lib/i18n";
 import { useLang, useT } from "@/lib/i18n/client";
-import CarWindows, { DEFAULT_WINDOWS, MIN_FILM_USED_M, PANEL_LABELS, filmLengthProblem } from "./CarWindows";
+import CarWindows, { DEFAULT_WINDOWS, PANEL_LABELS, filmLengthProblem } from "./CarWindows";
 import styles from "./activate.module.css";
 import { countryFromText, countryOfPhone, formatPhone, isValidMobile, toE164 } from "@/lib/countries";
 import PhoneInput from "@/components/PhoneInput";
@@ -78,7 +78,7 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
 
   const open = useCallback(async (code: string) => {
     setError(""); setInfo(null);
-    try { const data = await inspectBox(code); setToken(code); setInfo(data); setTyped(code.toUpperCase()); setAreas(data.type === "tint" ? DEFAULT_WINDOWS : []); }
+    try { const data = await inspectBox(code); setToken(code); setInfo(data); setTyped(code.toUpperCase()); setAreas(data.type === "tint" ? DEFAULT_WINDOWS : []); setUsedLength(""); }
     catch (ex) { setError(ex instanceof Error ? t(ex.message) : t("Could not read this Serial Number.")); }
   }, [t]);
 
@@ -174,7 +174,7 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
         </div>}
         {installer && <p />}
         <div className={styles.grid}>{fields.filter(([key]) => !(installer && key === "installer")).map(([key, label, max]) => <label key={key}>{installer && key === "owner" ? t("Customer full name") : key === "invoiceNumber" ? t("Invoice number (optional)") : t(label)}<input required={key !== "invoiceNumber"} maxLength={max} value={form[key]} type={key === "installed" ? "date" : "text"} autoComplete={key === "owner" ? "name" : "off"} onChange={event => setForm(value => ({ ...value, [key]: event.target.value }))} /></label>)}</div>
-        <label className={styles.meters}>{info.type === "tint" ? t("Film used (m)") : t("Film used (m, optional)")}<input required={info.type === "tint"} type="number" inputMode="decimal" min={info.type === "tint" ? MIN_FILM_USED_M : 0.01} step="0.01" placeholder={info.type === "tint" ? t("at least {n} m", { n: MIN_FILM_USED_M }) : undefined} value={usedLength} onChange={event => setUsedLength(event.target.value)} /></label>
+        <label className={styles.meters}>{info.type === "tint" ? t("Film used (m)") : t("Film used (m, optional)")}<input required={info.type === "tint"} type="number" inputMode="decimal" min={0.01} step="0.01" value={usedLength} onChange={event => setUsedLength(event.target.value)} /></label>
         <fieldset><legend>{info.type === "tint" ? t("Installed windows") : t("Protected panels")}</legend>{info.type === "tint" ? <CarWindows value={areas} onChange={next => { setAreas(next); setError(""); }} rollWidthCm={info.widthCm} /> : <div className={styles.areas}>{panels.map(area => <label key={area}><input type="checkbox" checked={areas.includes(area)} onChange={event => setAreas(current => event.target.checked ? [...current, area] : current.filter(item => item !== area))} />{t(PANEL_LABELS[area] ?? area.replaceAll("-", " "))}</label>)}</div>}</fieldset>
         {installer && <PhotoPicker value={photos} onChange={setPhotos} disabled={busy} />}
         {error && <p role="alert" className={styles.error}>{error}</p>}
