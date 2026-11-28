@@ -467,6 +467,9 @@ const fa: Record<string, string> = {
   "Damage from parking impacts, accidents, or vandalism": "آسیب ناشی از برخورد در پارکینگ، تصادف یا خرابکاری",
 
   // Verify
+  "Technical specifications": "مشخصات فنی",
+  "Carton": "مشخصات کارتن",
+  "Authenticity check": "بررسی اصالت کالا",
   "Product Authenticity Check": "بررسی اصالت کالا",
   "{n} cm": "{n} سانتی‌متر",
   "{n} year": "{n} سال",

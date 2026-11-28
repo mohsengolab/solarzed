@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, FormEvent } from "react";
 import Link from "next/link";
 import { verifyRollNo, RollVerification } from "@/lib/api";
 import ScanButton from "@/components/ScanButton";
@@ -13,27 +13,41 @@ const GOOD = "#1fc3cf", BAD = "#ef4444";
 const has = (v: unknown) => v !== null && v !== undefined && v !== "";
 const years = (t: T, n: number) => t(n === 1 ? "{n} year" : "{n} years", { n });
 
-/** Every public detail of the carton; the Serial Number is never sent by the API. */
-function fields(t: T, r: RollVerification): [string, string][] {
-  const rows: [string, unknown][] = [
+type Row = [string, string];
+const keep = (t: T, rows: [string, unknown][]): Row[] => rows.filter(([, v]) => has(v)).map(([k, v]) => [t(k), String(v)]);
+
+/** The film's datasheet as entered for the product, plus the roll's size. */
+function specs(t: T, r: RollVerification): Row[] {
+  return keep(t, [
     ["Product", r.product],
     ["Model code", r.productCode !== r.product ? r.productCode : null],
     ["Series", r.series],
     ["Type", r.type === "ppf" ? t("Paint protection film") : t("Window film")],
-    ["Thickness", has(r.thicknessMil) ? `${r.thicknessMil} mil` : null],
+    ["Thickness", has(r.thicknessMil) ? `${Number(r.thicknessMil)} mil` : null],
     ["Visible light (VLT)", has(r.vlt) ? `${r.vlt}%` : null],
     ["IR rejection", has(r.irr) ? `${r.irr}%` : null],
     ["UV rejection", has(r.uv) ? `${r.uv}%` : null],
     ["Total solar energy rejected (TSER)", has(r.tser) ? `${r.tser}%` : null],
-    ["Roll width", has(r.widthCm) ? t("{n} cm", { n: r.widthCm }) : null],
-    ["Roll length", has(r.lengthM) ? t("{n} m", { n: r.lengthM }) : null],
+    ["Roll width", has(r.widthCm) ? t("{n} cm", { n: Number(r.widthCm) }) : null],
+    ["Roll length", has(r.lengthM) ? t("{n} m", { n: Number(r.lengthM) }) : null],
+    ["Film warranty", has(r.filmYears) && r.filmYears! > 0 ? years(t, r.filmYears!) : null],
+  ]);
+}
+
+/** This carton's own record. The Serial Number is never sent by the API. */
+function carton(t: T, r: RollVerification): Row[] {
+  return keep(t, [
     ["Batch", r.batch],
     ["Received", r.receivedOn],
-    ["Film warranty", has(r.filmYears) && r.filmYears! > 0 ? years(t, r.filmYears!) : null],
     ["Warranty card", r.activated ? (r.activatedOn ? t("Activated ({date})", { date: r.activatedOn }) : t("Activated")) : t("Not activated yet")],
-  ];
-  return rows.filter(([, v]) => has(v)).map(([k, v]) => [t(k), String(v)]);
+  ]);
 }
+
+const Grid = ({ rows }: { rows: Row[] }) => (
+  <div className={styles.certGrid}>
+    {rows.map(([k, v]) => <div key={k}><span>{k}</span><b dir="auto">{v}</b></div>)}
+  </div>
+);
 
 function Result({ r }: { r: RollVerification }) {
   const t = useT();
@@ -47,10 +61,11 @@ function Result({ r }: { r: RollVerification }) {
         </span>
       </div>
       {r.genuine ? (<>
-        <div className={styles.certGrid}>
-          {fields(t, r).map(([k, v]) => <div key={k}><span>{k}</span><b>{v}</b></div>)}
-        </div>
-        {r.description && <p className={styles.helpText}>{r.description}</p>}
+        <h2 className={styles.specTitle}>{t("Technical specifications")}</h2>
+        <Grid rows={specs(t, r)} />
+        {r.description && <p className={styles.specText}>{r.description}</p>}
+        <h2 className={styles.specTitle}>{t("Carton")}</h2>
+        <Grid rows={carton(t, r)} />
       </>) : (
         <p className={styles.helpText}>
           {t("This ROLL NO is not registered by Solarzed. Check that you typed it exactly as printed on the carton. If it is correct, the product may not be genuine — please contact support.")}{" "}
@@ -68,6 +83,8 @@ export default function VerifyPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RollVerification | null>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (result) resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [result]);
 
   const check = useCallback(async (value: string) => {
     const v = value.trim();
@@ -113,7 +130,7 @@ export default function VerifyPage() {
           </form>
 
           {error && <p className={styles.errorMsg}>{error}</p>}
-          {result && <div className={styles.results} aria-live="polite"><Result r={result} /></div>}
+          {result && <div ref={resultRef} className={styles.results} aria-live="polite"><Result r={result} /></div>}
         </div>
       </main>
 

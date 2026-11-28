@@ -36,6 +36,6 @@ export default function ActivationPage() {
         <p><small>{t("Customers: your installer registers the warranty for your mobile and you receive your gold warranty card by SMS.")}</small></p>
       </>}
       {user && <p role="status">{t("Opening your warranties…")}</p>}
-    </main><footer>© SOLARZED · <Link href="/account">{t("My account")}</Link> · <Link href="/coverage">{t("Warranty policy")}</Link></footer>
+    </main><footer>© SOLARZED · <Link href="/account">{t("My account")}</Link> · <Link href="/verify">{t("Authenticity check")}</Link> · <Link href="/coverage">{t("Warranty policy")}</Link></footer>
   </div>;
 }

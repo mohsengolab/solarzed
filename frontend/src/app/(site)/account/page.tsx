@@ -374,7 +374,7 @@ export default function AccountPage() {
         <h1>{t("Sign in")}</h1>
         <PortalSignIn onSignedIn={signedIn} intro={EMAIL_VERIFICATION ? t("Representatives and shops: sign in with the mobile number Solarzed sent your cartons to, or with your email address. Customers: sign in to see your warranties.") : t("Representatives and shops: sign in with the mobile number Solarzed sent your cartons to. Customers: sign in to see your warranties.")} />
       </>}
-    </main><footer>© SOLARZED · <Link href="/warranty">{t("Warranty lookup")}</Link> · <Link href="/coverage">{t("Warranty policy")}</Link></footer>
+    </main><footer>© SOLARZED · <Link href="/warranty">{t("Warranty lookup")}</Link> · <Link href="/verify">{t("Authenticity check")}</Link> · <Link href="/coverage">{t("Warranty policy")}</Link></footer>
   </div>;
 
   // Installations are counted per vehicle, the way the Installations section lists them.
@@ -759,6 +759,6 @@ export default function AccountPage() {
         </>}
       </main>
     </div>
-    <footer>© SOLARZED · <Link href="/warranty">{t("Warranty lookup")}</Link> · <Link href="/coverage">{t("Warranty policy")}</Link></footer>
+    <footer>© SOLARZED · <Link href="/warranty">{t("Warranty lookup")}</Link> · <Link href="/verify">{t("Authenticity check")}</Link> · <Link href="/coverage">{t("Warranty policy")}</Link></footer>
   </div>;
 }

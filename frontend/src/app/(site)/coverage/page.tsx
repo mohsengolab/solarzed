@@ -150,6 +150,7 @@ export default async function CoveragePage() {
         <nav className={styles.footerNav}>
           <Link href="/contact">{t("Contact")}</Link>
           <Link href="/warranty">{t("Check warranty")}</Link>
+          <Link href="/verify">{t("Authenticity check")}</Link>
         </nav>
       </footer>
     </div>

@@ -102,6 +102,7 @@ export default async function ContactPage() {
         <nav className={styles.footerNav}>
           <Link href="/coverage">{t("Coverage policy")}</Link>
           <Link href="/warranty">{t("Check warranty")}</Link>
+          <Link href="/verify">{t("Authenticity check")}</Link>
         </nav>
       </footer>
     </div>

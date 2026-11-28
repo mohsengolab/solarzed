@@ -180,6 +180,10 @@
 .certGrid span { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sz-fg-4); }
 .certGrid b { font-size: 14px; font-weight: 600; color: var(--sz-fg); }
 
+.specTitle { margin: 22px 0 12px; padding-top: 18px; border-top: 1px solid rgb(var(--sz-tint) / 0.1); font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sz-accent-fg); text-align: start; }
+.certHeader + .specTitle { margin-top: 0; padding-top: 0; border-top: 0; }
+.specText { margin: 16px 0 0; font-size: 14px; line-height: 1.8; color: var(--sz-fg-2); text-align: start; white-space: pre-line; }
+
 .mono { font-family: monospace; letter-spacing: 0.05em; }
 
 .certCoverage {

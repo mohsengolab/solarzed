@@ -467,6 +467,9 @@ const ar: Record<string, string> = {
   "Damage from parking impacts, accidents, or vandalism": "الأضرار الناتجة عن الاصطدام أثناء الركن أو الحوادث أو التخريب",
 
   // Verify
+  "Technical specifications": "المواصفات الفنية",
+  "Carton": "بيانات الكرتونة",
+  "Authenticity check": "التحقق من الأصالة",
   "Product Authenticity Check": "التحقق من أصالة المنتج",
   "{n} cm": "{n} سم",
   "{n} year": "سنة واحدة",

@@ -63,10 +63,10 @@ export default function SiteHeader({ lang }: { lang?: LandingLang }) {
           <div>
             <Link href="/activate">{t.activate}</Link>
             <Link href="/warranty">{t.check}</Link>
-            <Link href="/verify">{t.verify}</Link>
             <Link href="/coverage">{t.policy}</Link>
           </div>
         </details>
+        <Link href="/verify">{t.verify}</Link>
         <Link href={`${landingHref(lang ?? "en")}#about`}>{t.about}</Link>
       </nav>
       <Brand lang={lang} />

@@ -118,6 +118,7 @@ export default function WarrantyPage() {
       <footer className={styles.footer}>
         <span>© SOLARZED</span>
         <Link href="/coverage">{t("Warranty guide")}</Link>
+        <Link href="/verify">{t("Authenticity check")}</Link>
         <Link href="/contact">{t("Support")}</Link>
       </footer>
     </div>
