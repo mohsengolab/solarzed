@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { portalBox, type HeldBox, type RollDetail } from "@/lib/api";
 import InstallationPhotos from "@/components/InstallationPhotos";
 import { LOCALES, formatDate, type T } from "@/lib/i18n";
+import { formatPhone } from "@/lib/countries";
 import { useLang, useT } from "@/lib/i18n/client";
 import own from "./account.module.css";
 
@@ -108,8 +109,8 @@ export default function RollCards({ rolls, phone, selected, onToggle, onToggleAl
                 <ul className={own.timeline}>{detail.history.map(h => <li key={h.id}>
                   <time>{date(h.at)}</time>
                   <span>{h.note === "Warranty activated" ? t("First used on a vehicle")
-                    : h.toPhone === phone ? <>{t("Received from")} <b>{h.fromHolder ?? h.fromPhone ?? t("Central warehouse")}</b></>
-                    : <>{t("Transferred to")} <b>{h.toHolder ?? h.toPhone ?? t("Central warehouse")}</b></>}
+                    : h.toPhone === phone ? <>{t("Received from")} <b>{h.fromHolder ?? (h.fromPhone && formatPhone(h.fromPhone)) ?? t("Central warehouse")}</b></>
+                    : <>{t("Transferred to")} <b>{h.toHolder ?? (h.toPhone && formatPhone(h.toPhone)) ?? t("Central warehouse")}</b></>}
                     {h.note && h.note !== "Warranty activated" && <small> · {h.note}</small>}</span>
                 </li>)}</ul>
               </>}

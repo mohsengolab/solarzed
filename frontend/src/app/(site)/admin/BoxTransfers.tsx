@@ -6,7 +6,7 @@ import styles from "./admin.module.css";
 import labelsStyle from "./labels.module.css";
 import SerialInput from "@/components/SerialInput";
 import { backdropProps } from "@/components/backdrop";
-import { digits } from "@/lib/countries";
+import { digits, formatPhone } from "@/lib/countries";
 
 // Server messages for a rejected batch embed serials and names, so translate the fixed fragments only.
 const FRAGMENTS: [string, string][] = [
@@ -22,7 +22,7 @@ const message = (error: unknown) => {
 };
 // A holder is a mobile (representative/shop account) with an optional display name; none = central warehouse.
 const holderName = (holder: string | null, phone?: string | null) =>
-  holder && phone && holder !== phone ? `${holder} (${phone})` : holder ?? phone ?? fa("Central warehouse");
+  holder && phone && holder !== phone ? `${holder} (${formatPhone(phone)})` : holder ?? (phone && formatPhone(phone)) ?? fa("Central warehouse");
 const date = (value: string) => new Date(value).toLocaleString(FA_DATE);
 const n = (value: number) => value.toLocaleString("fa-IR");
 
@@ -128,7 +128,7 @@ export default function BoxTransfers({ onChanged }: { onChanged?: () => void }) 
       <form className={`${styles.card} ${styles.adminForm}`} onSubmit={send}>
           <SerialInput label="رول‌ها" value={list} onChange={setList} />
           <div className={styles.row2}>
-            <label>موبایل گیرنده<input dir="ltr" required inputMode="tel" maxLength={20} list="box-holder-phones" value={phone} onChange={e => { setPhone(e.target.value); if (recipient?.name) setTo(""); }} placeholder="09…" /></label>
+            <label>موبایل گیرنده<input dir="ltr" required inputMode="tel" maxLength={20} list="box-holder-phones" value={phone} onChange={e => { setPhone(e.target.value); if (recipient?.name) setTo(""); }} placeholder="+98 912 345 6789" title="شماره با کد کشور، مثلاً +98 یا +971" /></label>
             <label>نام گیرنده (اختیاری)<input maxLength={200} value={to} readOnly={!!recipient?.name} onChange={e => setTo(e.target.value)} /></label>
           </div>
           {recipient && <small style={{ marginTop: -6 }}>{recipient.registered ? <>گیرنده: <b>{recipient.name ?? "بدون نام"}</b></> : "این موبایل هنوز حساب ندارد؛ با انتقال، حساب ساخته می‌شود."}</small>}

@@ -59,7 +59,7 @@ export default function WarrantyPage() {
           <form onSubmit={ownerLookup} className={styles.form}>
             <label htmlFor="inquiry-who" className="visually-hidden">{t("VIN, mobile or email")}</label>
             <input id="inquiry-who" value={who} onChange={e => setWho(e.target.value)} required maxLength={254}
-              autoComplete="off" spellCheck={false} dir="ltr" placeholder={t("VIN, mobile (09…) or email")} />
+              autoComplete="off" spellCheck={false} dir="ltr" placeholder={t("VIN, mobile with country code (+98…) or email")} />
             <button type="submit" disabled={loading}>{loading ? t("Searching…") : t("Show my warranty card")}</button>
             <p className={styles.helpText}>{t("Enter only one of: your vehicle's VIN, the mobile number your installer registered the warranty to, or the email of your Solarzed account. If different films were used on different windows, you will see the warranty of each window.")}{" "}
               <Link href="/account">{t("Sign in to your account")}</Link></p>

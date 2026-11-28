@@ -5,6 +5,7 @@ import { adminSession, adminUsers, adminCreateUser, adminUpdateUser, adminResetP
 import s from "./admin.module.css";
 import { usePaged, SortTh, Pager, FilterBar, countActive, downloadExcel, errorText as message } from "./AdminKit";
 import { useCan } from "./RolesPanel";
+import { formatPhone } from "@/lib/countries";
 
 type Product = { code: string; name: string; type: string; series: string; description: string; archived: boolean; updatedAt?: string;
   thicknessMil?: number | null; vlt?: number | null; irr?: number | null; uv?: number | null; tser?: number | null; warrantyYears?: number | null };
@@ -163,7 +164,7 @@ export function CustomersPanel() {
       {phones.map(phone => {
         const records = list.items.filter(r => r.phone === phone);
         if (!records.length) return null;
-        return <article className={s.card} key={phone}><h2>{records[0].owner} · <span dir="ltr">{phone}</span></h2><table className={s.table}><thead><tr><th>گارانتی</th><th>خودرو</th><th>VIN</th><th>پلاک</th><th>نوع</th><th>نصب</th><th>وضعیت</th><th>پایان فیلم</th></tr></thead><tbody>{records.map(r => <tr key={r.code}><td><code dir="ltr">{r.code}</code></td><td>{r.make} {r.model}</td><td dir="ltr">{r.vin}</td><td dir="ltr">{r.plate}</td><td>{C_TYPE[r.type] ?? r.type}</td><td>{r.installed}</td><td><span className={s.badge} data-tone={r.status}>{fa(r.status)}</span></td><td>{r.filmEnds ?? "—"}</td></tr>)}</tbody></table></article>;
+        return <article className={s.card} key={phone}><h2>{records[0].owner} · <span dir="ltr">{formatPhone(phone)}</span></h2><table className={s.table}><thead><tr><th>گارانتی</th><th>خودرو</th><th>VIN</th><th>پلاک</th><th>نوع</th><th>نصب</th><th>وضعیت</th><th>پایان فیلم</th></tr></thead><tbody>{records.map(r => <tr key={r.code}><td><code dir="ltr">{r.code}</code></td><td>{r.make} {r.model}</td><td dir="ltr">{r.vin}</td><td dir="ltr">{r.plate}</td><td>{C_TYPE[r.type] ?? r.type}</td><td>{r.installed}</td><td><span className={s.badge} data-tone={r.status}>{fa(r.status)}</span></td><td>{r.filmEnds ?? "—"}</td></tr>)}</tbody></table></article>;
       })}
     </div>
     {!list.loading && phones.length === 0 && <p className={s.empty}>مشتری‌ای با این فیلترها یافت نشد.</p>}

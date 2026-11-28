@@ -6,6 +6,7 @@ import { usePaged, SortTh, Pager, FilterBar, countActive, errorText } from "./Ad
 import { holderName } from "./BoxTransfers";
 import { backdropProps } from "@/components/backdrop";
 import s from "./admin.module.css";
+import { formatPhone } from "@/lib/countries";
 
 const date = (value: string | null) => value ? new Date(value).toLocaleString(FA_DATE) : "—";
 const n = (value: number) => value.toLocaleString("fa-IR");
@@ -55,7 +56,7 @@ export default function RollHolders() {
           <tbody>{list.items.map(h => {
             const label = holderName(h.name, h.phone);
             return <tr key={h.phone ?? `name:${h.name}`}>
-              <td>{h.name ?? "—"}</td><td>{h.shopName ?? "—"}</td><td dir="ltr">{h.phone ?? "—"}</td>
+              <td>{h.name ?? "—"}</td><td>{h.shopName ?? "—"}</td><td dir="ltr">{h.phone ? formatPhone(h.phone) : "—"}</td>
               <td>{n(h.boxes)}</td><td>{date(h.lastAt)}</td>
               <td><button type="button" className={s.ghost} onClick={() => setWho({ phone: h.phone, name: h.phone ? null : h.name, label })}>رول‌ها و انتقال‌ها</button></td>
             </tr>;

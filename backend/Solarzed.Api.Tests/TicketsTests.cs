@@ -36,7 +36,7 @@ public class TicketsTests
 
     static PortalUser Writer() => new()
     {
-        Phone = "09121111111", Email = "sara@example.com", Name = "sara",
+        Phone = "+989121111111", Email = "sara@example.com", Name = "sara",
         FirstName = "Sara", LastName = "Ahmadi", Country = "Iran", City = "Tehran", Job = "Shop",
     };
 
@@ -54,7 +54,7 @@ public class TicketsTests
         Assert.StartsWith("TK-", ticket.Code);
         Assert.Equal(TicketStatus.Open, ticket.Status);
         // Every field support needs to know who is writing, frozen at ticket time.
-        Assert.Equal("09121111111", ticket.UserPhone);
+        Assert.Equal("+989121111111", ticket.UserPhone);
         Assert.Equal("sara@example.com", ticket.UserEmail);
         Assert.Equal("Sara", ticket.FirstName);
         Assert.Equal("Ahmadi", ticket.LastName);
@@ -101,12 +101,12 @@ public class TicketsTests
     {
         using var db = Database();
         var me = Writer(); db.PortalUsers.Add(me);
-        db.PortalUsers.Add(new PortalUser { Phone = "09351111111" });
+        db.PortalUsers.Add(new PortalUser { Phone = "+989351111111" });
         var ticket = new Ticket { Code = "TK-2", Subject = "Question", UserId = me.Id, UserPhone = me.Phone };
         db.Tickets.Add(ticket);
         await db.SaveChangesAsync();
 
-        var stranger = await db.PortalUsers.SingleAsync(u => u.Phone == "09351111111");
+        var stranger = await db.PortalUsers.SingleAsync(u => u.Phone == "+989351111111");
         var strangerPortal = Portal(db, stranger);
         Assert.IsType<NotFoundObjectResult>(await strangerPortal.Ticket(ticket.Id));
         Assert.IsType<NotFoundObjectResult>(await strangerPortal.ReplyTicket(ticket.Id, new("hi")));
@@ -129,9 +129,9 @@ public class TicketsTests
         await db.SaveChangesAsync();
 
         var ok = Assert.IsType<OkObjectResult>(await new TicketsController(db).Detail(ticket.Id));
-        var json = JsonSerializer.Serialize(ok.Value);
+        var json = JsonSerializer.Serialize(ok.Value, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         // Identity is never masked for staff, no matter who wrote it.
-        Assert.Contains("09121111111", json);
+        Assert.Contains("+989121111111", json);
         Assert.Contains("sara@example.com", json);
         Assert.Contains("Sara", json);
         Assert.Contains("Ahmadi", json);

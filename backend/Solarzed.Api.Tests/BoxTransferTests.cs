@@ -57,7 +57,7 @@ public class BoxTransferTests
         public async Task<string[]> Issue(int n) => (await Labels.Issue("SZ-TEST-26-000001", n)).Select(x => x.Id).ToArray();
         public void Dispose() { Db.Dispose(); connection.Dispose(); }
     }
-    const string RepA = "09121111111", RepB = "09122222222", Shop = "09123333333";
+    const string RepA = "+989121111111", RepB = "+989122222222", Shop = "+989123333333";
     static TransferRequest To(string? phone, params string[] serials) => new(serials, null, phone, null, null);
     static async Task<string> Error(int status, Func<Task> action)
     {

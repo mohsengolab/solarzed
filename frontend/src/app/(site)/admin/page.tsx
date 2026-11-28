@@ -25,6 +25,7 @@ import { ClaimsPanel, HistoryPanel, WarrantyActivity } from "./ClaimsPanels";
 import { RolesPanel, PermsProvider, useCan } from "./RolesPanel";
 import { usePaged, SortTh, Pager, FilterBar, countActive, downloadExcel, errorText } from "./AdminKit";
 import { ReportWarranties, ReportRolls } from "./Reports";
+import { formatPhone } from "@/lib/countries";
 
 type Role = "superadmin" | "admin" | "counter";
 const VIEWS = ["overview", "reports", "warranties", "review", "partners", "claims", "rolls", "transfers", "holders", "warehouses", "products", "customers", "tickets", "labels", "history", "sms", "settings", "account", "users", "roles"] as const;
@@ -708,7 +709,7 @@ function LocationCell({ loc }: { loc?: RollLocation | null }) {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }} title={loc.kind === "warehouse" ? "در انبار" : "دست شخص"}>
       <span style={{ color: loc.kind === "warehouse" ? "var(--sz-teal)" : "var(--sz-amber)", display: "inline-flex" }}>{loc.kind === "warehouse" ? <WarehouseIcon /> : <PersonIcon />}</span>
-      <span>{loc.name}{loc.phone && <small dir="ltr" style={{ display: "block", opacity: .7 }}>{loc.phone}</small>}</span>
+      <span>{loc.name}{loc.phone && <small dir="ltr" style={{ display: "block", opacity: .7 }}>{formatPhone(loc.phone)}</small>}</span>
     </span>
   );
 }

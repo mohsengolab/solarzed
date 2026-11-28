@@ -59,7 +59,7 @@ export const isWrongMobile = (national: string, country: CountryCode) => {
   return n.length >= typical || validatePhoneNumberLength(n, country) === "TOO_LONG";
 };
 
-/** +<code><number>, the form the API stores for every country (Iranian numbers become 09… on the server). */
+/** +<code><number>, the form the API stores for every country. */
 export const toE164 = (national: string, country: CountryCode) =>
   parsePhoneNumberFromString(nationalDigits(national), country)?.number ?? `+${getCountryCallingCode(country)}${nationalDigits(national)}`;
 
@@ -75,11 +75,27 @@ export const examplePlaceholder = (country: CountryCode) => {
   return international.startsWith(prefix) ? international.slice(prefix.length).trim() : example.nationalNumber;
 };
 
-/** Which country a stored mobile belongs to (09… is Iranian). */
+/** Which country a stored mobile belongs to (a bare 09… from older records is Iranian). */
 export function countryOfPhone(phone: string | null | undefined): CountryCode | null {
   if (!phone) return null;
   if (/^09\d{9}$/.test(phone)) return "IR";
   return parsePhoneNumberFromString(phone.startsWith("+") ? phone : `+${phone}`)?.country ?? null;
+}
+
+/**
+ * A mobile as people read it, always with its country code: +98 912 345 6789, +971 50 123 4567.
+ * Older records saved as 0912… show as +98 912…; text that is not a phone number is returned unchanged.
+ */
+export function formatPhone(phone: string | null | undefined): string {
+  if (!phone) return "";
+  if (/[^\d\s+()\-۰-۹٠-٩]/.test(phone)) return phone;   // a name, a masked number, …
+  const raw = digits(phone);
+  if (raw.length < 7) return phone;
+  const international = phone.trim().startsWith("+") ? raw
+    : /^09\d{9}$/.test(raw) ? `98${raw.slice(1)}`
+    : raw.startsWith("00") ? raw.slice(2) : raw;
+  const parsed = parsePhoneNumberFromString(`+${international}`);
+  return parsed?.isPossible() ? parsed.formatInternational() : phone;
 }
 
 /** Main cities as [English, local name]. People can still type a city that is not listed. */

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { adminWarranties, adminRollsSearch, managementFetch, qs, fa, FA_DATE, type Paged } from "@/lib/api";
 import s from "./admin.module.css";
 import { usePaged, SortTh, Pager, FilterBar, countActive, downloadExcel, errorText } from "./AdminKit";
+import { formatPhone } from "@/lib/countries";
 
 // ── Date range: daily / weekly / monthly presets or dates picked by hand ─────
 
@@ -160,7 +161,7 @@ export function ReportWarranties() {
           {list.items.map(w => <tr key={w.code}>
             <td><code dir="ltr">{w.code}</code></td>
             <td><span className={s.badge} data-tone={w.status}>{W_STATUS[w.status] ?? w.status}</span></td>
-            <td>{TYPE[w.type] ?? w.type}</td><td>{w.owner}</td><td dir="ltr">{w.phone}</td><td>{w.make} {w.model}</td><td dir="ltr">{w.plate}</td>
+            <td>{TYPE[w.type] ?? w.type}</td><td>{w.owner}</td><td dir="ltr">{formatPhone(w.phone)}</td><td>{w.make} {w.model}</td><td dir="ltr">{w.plate}</td>
             <td><code dir="ltr">{w.filmSerial}</code></td><td>{w.installer}</td><td>{w.installed}</td><td>{w.filmEnds ?? "—"}</td>
             <td>{w.createdAt ? new Date(w.createdAt).toLocaleDateString(FA_DATE) : "—"}</td>
           </tr>)}
@@ -197,7 +198,7 @@ export function ReportRolls() {
   const list = usePaged<RollRow>(load, filters, { pageSize: 25, sort: "receivedAt", dir: "desc" });
   const counts = useCounts(load as (q: string) => Promise<Paged<unknown>>, filters, f.status ? [] : ["instock", "shipped", "consumed", "void"], "status");
   const sortProps = { sort: list.sort, onSort: list.toggleSort };
-  const where = (r: RollRow) => r.location ? `${r.location.name}${r.location.phone ? ` (${r.location.phone})` : ""}` : "";
+  const where = (r: RollRow) => r.location ? `${r.location.name}${r.location.phone ? ` (${formatPhone(r.location.phone)})` : ""}` : "";
 
   async function exportExcel() {
     setExporting(true); setMsg("");

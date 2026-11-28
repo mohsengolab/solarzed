@@ -5,6 +5,7 @@ import { adminTickets, adminTicketDetail, adminTicketReply, adminTicketClose, ad
 import s from "./admin.module.css";
 import { usePaged, SortTh, Pager, FilterBar, countActive, errorText } from "./AdminKit";
 import { useCan } from "./RolesPanel";
+import { formatPhone } from "@/lib/countries";
 
 const T_EMPTY = { q: "" };
 const DEPARTMENT: Record<string, string> = { support: "پشتیبانی", sales: "فروش" };
@@ -100,7 +101,7 @@ export default function TicketsPanel() {
               <td>{t.subject}</td>
               <td>{DEPARTMENT[t.department] ?? t.department}</td>
               <td>{[t.firstName, t.lastName].filter(Boolean).join(" ") || "—"}</td>
-              <td dir="ltr">{t.userPhone ?? t.userEmail ?? "—"}</td>
+              <td dir="ltr">{t.userPhone ? formatPhone(t.userPhone) : t.userEmail ?? "—"}</td>
               <td><span className={s.badge} data-tone={tone[t.status] ?? "muted"}>{fa(t.status)}</span></td>
               <td>{t.replies.toLocaleString("fa-IR")}</td>
               <td>{date(t.updatedAt)}</td>
@@ -124,7 +125,7 @@ export default function TicketsPanel() {
           </div>
         </div>
         <p className={s.empty}>
-          {[detail.ticket.userPhone && `موبایل: ${detail.ticket.userPhone}`, detail.ticket.userEmail && `ایمیل: ${detail.ticket.userEmail}`].filter(Boolean).join(" · ") || "—"}
+          {[detail.ticket.userPhone && `موبایل: ${formatPhone(detail.ticket.userPhone)}`, detail.ticket.userEmail && `ایمیل: ${detail.ticket.userEmail}`].filter(Boolean).join(" · ") || "—"}
         </p>
         {(detail.ticket.firstName || detail.ticket.lastName || detail.ticket.country || detail.ticket.city || detail.ticket.job) && <p className={s.empty}>
           {[[detail.ticket.firstName, detail.ticket.lastName].filter(Boolean).join(" "), detail.ticket.country, detail.ticket.city, detail.ticket.job].filter(Boolean).join(" · ")}

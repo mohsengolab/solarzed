@@ -14,9 +14,9 @@ public class ManagementTests
     static ProductRequest Product(string code = "1001") => new(code, "Test film", "tint", "Test series", "Description", false);
     static WarrantyRegistration Registration(string rollId) => new()
     {
-        Code = "W-" + rollId, Vin = "VIN" + rollId, Owner = "Owner", Phone = "09120000000",
+        Code = "W-" + rollId, Vin = "VIN" + rollId, Owner = "Owner", Phone = "+989120000000",
         Plate = "12ب345 Iran", Make = "Pride", Model = "131", FilmSerial = "FS", InvoiceNumber = "INV",
-        Installed = DateOnly.FromDateTime(DateTime.UtcNow), SellerName = "Shop", SellerPhone = "09120000000",
+        Installed = DateOnly.FromDateTime(DateTime.UtcNow), SellerName = "Shop", SellerPhone = "+989120000000",
         Installer = "Installer", RollId = rollId,
     };
 
@@ -197,8 +197,8 @@ public class ManagementTests
         using var db = Database();
         db.Rolls.Add(new Roll { Id = "SZ-CPT3001-2611-1234567-ABC", Number = 1, ModelCode = "TEST", Type = WarrantyType.Tint, Batch = "B", Supplier = "ABC",
             Qc = RollQc.Approved, HistoryJson = "[]" });
-        db.WarrantyRegistrations.Add(new WarrantyRegistration { Code = "4827153", Owner = "O", Phone = "09120000000", Make = "M", Model = "X", Vin = "V", Plate = "P",
-            FilmSerial = "CPT3001", RollId = "SZ-CPT3001-2611-1234567-ABC", Installer = "I", SellerName = "S", SellerPhone = "09120000001", InvoiceNumber = "1",
+        db.WarrantyRegistrations.Add(new WarrantyRegistration { Code = "4827153", Owner = "O", Phone = "+989120000000", Make = "M", Model = "X", Vin = "V", Plate = "P",
+            FilmSerial = "CPT3001", RollId = "SZ-CPT3001-2611-1234567-ABC", Installer = "I", SellerName = "S", SellerPhone = "+989120000001", InvoiceNumber = "1",
             Installed = new DateOnly(2026, 1, 1), Status = WarrantyStatus.Pending });
         await db.SaveChangesAsync();
         var admin = new AdminController(db, new ConfigurationBuilder().Build())
@@ -282,10 +282,10 @@ public class ManagementTests
             HistoryJson = """[{"at":"2026-11-02T08:00:00Z","action":"updated","note":"status=instock qc=approved"},{"at":"2026-11-03T08:00:00Z","action":"updated","note":"damaged corner"}]""" });
         db.BoxLabels.Add(new BoxLabel { Id = "CPT1", TokenHash = "h", ProtectedToken = "p", RollId = "R", Product = "TEST", CreatedAt = t0.AddDays(4) });
         db.BoxTransfers.AddRange(
-            new BoxTransfer { LabelId = "CPT1", BatchId = "B1", ToHolder = "Rep Ali", ToPhone = "09120000000", Actor = "admin", At = t0.AddDays(5) },
+            new BoxTransfer { LabelId = "CPT1", BatchId = "B1", ToHolder = "Rep Ali", ToPhone = "+989120000000", Actor = "admin", At = t0.AddDays(5) },
             new BoxTransfer { LabelId = "CPT1", BatchId = "ACT-1", FromHolder = "Rep Ali", ToHolder = "Shop", Actor = "installer", At = t0.AddDays(6) });
         db.WarrantyRegistrations.Add(new WarrantyRegistration { Code = "W1", Vin = "V", Owner = "O", Phone = "0912", Plate = "P", Make = "Kia", Model = "Rio",
-            FilmSerial = "CPT1", InvoiceNumber = "I", SellerName = "Rep Ali", SellerPhone = "09120000000", Installer = "Shop", InstallerPhone = "09130000000",
+            FilmSerial = "CPT1", InvoiceNumber = "I", SellerName = "Rep Ali", SellerPhone = "+989120000000", Installer = "Shop", InstallerPhone = "+989130000000",
             RollId = "R", Installed = new DateOnly(2026, 11, 7), CreatedAt = t0.AddDays(6) });
         await db.SaveChangesAsync();
         var admin = new AdminController(db, new ConfigurationBuilder().Build());
@@ -293,7 +293,7 @@ public class ManagementTests
         var ok = Assert.IsType<OkObjectResult>(await admin.RollHistory("R", default));
         var items = System.Text.Json.JsonSerializer.SerializeToElement(ok.Value).GetProperty("items").EnumerateArray().ToList();
         Assert.Equal(["install", "handover", "card", "note", "received"], items.Select(i => i.GetProperty("Kind").GetString()));
-        Assert.Equal("Rep Ali (09120000000)", items[1].GetProperty("To").GetString());
+        Assert.Equal("Rep Ali (+989120000000)", items[1].GetProperty("To").GetString());
         Assert.Equal("Tehran", items[4].GetProperty("To").GetString());
         Assert.IsType<NotFoundResult>(await admin.RollHistory("missing", default));
     }

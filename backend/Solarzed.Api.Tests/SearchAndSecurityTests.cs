@@ -141,7 +141,7 @@ public class SearchAndSecurityTests
         var sender = new ActivationSmsSender(new HttpClient(), cfg);
         Assert.True(sender.Connected);
         Assert.False(sender.Configured);
-        var error = await Assert.ThrowsAsync<ActivationError>(() => sender.Send("09120000000", "123456", "t", default));
+        var error = await Assert.ThrowsAsync<ActivationError>(() => sender.Send("+989120000000", "123456", "t", default));
         Assert.Equal(503, error.Status);
     }
 }

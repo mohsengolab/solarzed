@@ -154,7 +154,7 @@ export default function SmsSettingsPanel() {
         <form onSubmit={sendTest} className={`${s.card} ${s.adminForm}`}>
           <h2>ارسال پیام آزمایشی</h2>
           <p className={s.empty}>یک پیامک واقعی با کد تصادفی و الگوی تأییدشده ارسال می‌کند. حداکثر ۵ آزمون در ۱۰ دقیقه.</p>
-          <label>شماره موبایل<input required inputMode="tel" pattern="(09[0-9]{9}|\+?989[0-9]{9})" placeholder="09123456789" value={phone} onChange={e => setPhone(e.target.value)} dir="ltr" /></label>
+          <label>شماره موبایل<input required inputMode="tel" placeholder="+98 912 345 6789" value={phone} onChange={e => setPhone(e.target.value)} dir="ltr" /></label>
           <button disabled={!!busy || !status?.configured} className={s.ghost}>{busy === "test" ? "در حال ارسال…" : "ارسال پیامک آزمایشی"}</button>
           <Msg note={notes.test ?? null} />
         </form>

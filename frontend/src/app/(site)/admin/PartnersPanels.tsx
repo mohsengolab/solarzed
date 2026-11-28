@@ -9,6 +9,7 @@ import s from "./admin.module.css";
 import own from "./partners.module.css";
 import { errorText as message, FilterBar, countActive, downloadExcel } from "./AdminKit";
 import { useCan } from "./RolesPanel";
+import { formatPhone } from "@/lib/countries";
 
 const date = (v: string | null) => v ? new Date(v).toLocaleDateString(FA_DATE) : "—";
 const STATUS_FA: Record<PartnerRow["status"], string> = { pending: "در انتظار تأیید", approved: "تأییدشده", suspended: "تعلیق" };
@@ -111,7 +112,7 @@ export function PartnersPanel({ onReview }: { onReview: () => void }) {
     {adding && canEdit && <form className={`${s.card} ${s.adminForm}`} onSubmit={add}>
       <h2>افزودن همکار</h2>
       <div className={s.row2}>
-        <label>موبایل<input required dir="ltr" type="tel" inputMode="tel" maxLength={20} placeholder="09…" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></label>
+        <label>موبایل<input required dir="ltr" type="tel" inputMode="tel" maxLength={20} placeholder="+98 912 345 6789" title="شماره با کد کشور، مثلاً +98 یا +971" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></label>
         <label>نام فروشگاه / کارگاه<input required maxLength={200} value={form.shopName} onChange={e => setForm({ ...form, shopName: e.target.value })} /></label>
         <label>نام<input maxLength={100} value={form.firstName} onChange={e => setForm({ ...form, firstName: e.target.value })} /></label>
         <label>نام خانوادگی<input maxLength={100} value={form.lastName} onChange={e => setForm({ ...form, lastName: e.target.value })} /></label>
@@ -148,7 +149,7 @@ export function PartnersPanel({ onReview }: { onReview: () => void }) {
     </tr></thead><tbody>
       {shown.map(p => <tr key={p.id}>
         <td><b>{p.shopName ?? "—"}</b>{(p.firstName || p.lastName) && <small className={own.sub}>{[p.firstName, p.lastName].filter(Boolean).join(" ")}</small>}</td>
-        <td dir="ltr">{p.phone}</td>
+        <td dir="ltr">{formatPhone(p.phone)}</td>
         <td>{[p.city, p.country].filter(Boolean).join("، ") || "—"}</td>
         <td><span className={s.badge} data-tone={p.status === "suspended" ? "rejected" : p.status}>{STATUS_FA[p.status]}</span>{p.status === "pending" && p.appliedAt && <small className={own.sub}>درخواست: {date(p.appliedAt)}</small>}</td>
         <td>{fa(String(p.warranties))}{p.rejected > 0 && <small className={own.sub}>{fa(String(p.rejected))} برگشتی</small>}</td>
@@ -235,7 +236,7 @@ export function ReviewPanel() {
 
   async function resendCard(item: ReviewItem) {
     setBusy(item.ref); setMsg("");
-    try { await adminReviewResendCard(item.ref); setMsg(`پیامک کارت طلایی برای ${item.ownerPhone} ارسال شد.`); await load(); }
+    try { await adminReviewResendCard(item.ref); setMsg(`پیامک کارت طلایی برای ${formatPhone(item.ownerPhone)} ارسال شد.`); await load(); }
     catch (e) { setMsg(message(e)); } finally { setBusy(null); }
   }
 
@@ -253,13 +254,13 @@ export function ReviewPanel() {
         <div className={own.itemHead}>
           <div>
             <h2>{item.make} {item.model} <span dir="ltr" className={own.plate}>{item.plate}</span></h2>
-            <small className={own.sub}>نصاب: <b>{item.installer}</b> (<span dir="ltr">{item.installerPhone}</span>) · {date(item.createdAt)}</small>
+            <small className={own.sub}>نصاب: <b>{item.installer}</b> (<span dir="ltr">{formatPhone(item.installerPhone)}</span>) · {date(item.createdAt)}</small>
           </div>
           <span className={s.badge} data-tone={item.status}>{item.status === "pending" ? "در انتظار" : item.status === "active" ? "فعال" : "برگشتی"}</span>
         </div>
         <dl className={own.facts}>
           <dt>VIN</dt><dd dir="ltr">{item.vin}</dd>
-          <dt>مشتری</dt><dd>{item.owner} · <span dir="ltr">{item.ownerPhone}</span></dd>
+          <dt>مشتری</dt><dd>{item.owner} · <span dir="ltr">{formatPhone(item.ownerPhone)}</span></dd>
           <dt>محصول / ROLL NO</dt><dd>{item.product ?? "—"} · <code dir="ltr">{item.carton}</code></dd>
           <dt>تاریخ نصب</dt><dd>{date(item.installed)}</dd>
           <dt>کشور</dt><dd>{item.country ?? "—"}</dd>

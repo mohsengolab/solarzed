@@ -13,7 +13,7 @@ import {
 import PortalSignIn, { EMAIL_VERIFICATION } from "@/components/PortalSignIn";
 import CountrySelect, { Flag } from "@/components/CountrySelect";
 import PhoneInput from "@/components/PhoneInput";
-import { citiesOf, countryFromText, countryOfPhone, findCountry, isValidMobile, toE164 } from "@/lib/countries";
+import { citiesOf, countryFromText, countryOfPhone, findCountry, formatPhone, isValidMobile, toE164 } from "@/lib/countries";
 import type { CountryCode } from "libphonenumber-js/mobile";
 import ActivationFlow from "../activate/ActivationFlow";
 import InstallerSection, { toCars } from "./InstallerSection";
@@ -25,7 +25,7 @@ import styles from "../activate/activate.module.css";
 import own from "./account.module.css";
 import { backdropProps } from "@/components/backdrop";
 
-const who = (t: T, name: string | null, phone: string | null) => name && phone && name !== phone ? `${name} (${phone})` : name ?? phone ?? t("Central warehouse");
+const who = (t: T, name: string | null, phone: string | null) => name && phone && name !== phone ? `${name} (${formatPhone(phone)})` : name ?? (phone && formatPhone(phone)) ?? t("Central warehouse");
 const fullName = (user: PortalUser) => [user.firstName, user.lastName].filter(Boolean).join(" ") || user.name || null;
 const initials = (user: PortalUser) => {
   const name = fullName(user);
@@ -425,7 +425,7 @@ export default function AccountPage() {
           <span className={own.avatar} aria-hidden="true">{initials(user)}</span>
           <div>
             <b>{name ?? t("Welcome")}</b>
-            <small dir="ltr">{user.phone ?? user.email}</small>
+            <small dir="ltr">{user.phone ? formatPhone(user.phone) : user.email}</small>
             {installer ? <span className={own.badge}>{t("Installer")} · {user.shopName}</span>
               : user.partner === "pending" ? <span className={own.badge}>{t("Installer application pending")}</span> : null}
           </div>
@@ -528,7 +528,7 @@ export default function AccountPage() {
           </section> : <>
             {view === "rolls" && <section>
               <h2>{t("Unused rolls in your account")}</h2>
-              <p>{t("Every roll transferred to your mobile and not yet used on a vehicle. Open a roll to see all its details and meters left; tick rolls to transfer them.")} <b dir="ltr">{user.phone}</b></p>
+              <p>{t("Every roll transferred to your mobile and not yet used on a vehicle. Open a roll to see all its details and meters left; tick rolls to transfer them.")} <b dir="ltr">{formatPhone(user.phone)}</b></p>
               {rollPicker}
                 {boxes.length > 0 && list.length > 0 && <div className={own.pickBar} role="status">
                   <b>{t("{n} roll(s) selected", { n: list.length })}</b>
@@ -547,7 +547,7 @@ export default function AccountPage() {
                 <div className={`${own.form} ${own.modalInner}`}>
                 <h3>{t("Are you sure you want to transfer these rolls?")}</h3>
                 <p>{t("To")}: <b>{receiverName ?? t("New account")}</b>{recipient.partner && <span className={own.badge}>{t("Partner")}</span>}
-                  {recipient.phone && <> · <span dir="ltr">{recipient.phone}</span></>}{recipient.email && <> · <span dir="ltr">{recipient.email}</span></>}</p>
+                  {recipient.phone && <> · <span dir="ltr">{formatPhone(recipient.phone)}</span></>}{recipient.email && <> · <span dir="ltr">{recipient.email}</span></>}</p>
                 {!recipient.registered && <p role="status" className={own.notice}>{t("No account has this mobile yet. The transfer creates one; the receiver signs in with this mobile to see the rolls.")}</p>}
                 <div className={own.scroll}><table className={own.table}>
                   <thead><tr><th>ROLL NO</th><th>{t("Product")}</th><th>{t("Size")}</th><th>{t("Warranty")}</th><th>{t("Specs")}</th></tr></thead>
@@ -582,7 +582,7 @@ export default function AccountPage() {
                 {looking && <p className={own.muted}>{t("Looking up the receiver…")}</p>}
                 {lookupMsg && <p role="alert" className={styles.error}>{lookupMsg}</p>}
                 {recipient && (recipient.registered
-                  ? <p role="status" className={own.notice}>{t("Receiver")}: <b>{receiverName ?? "—"}</b>{recipient.shopName && recipient.shopName !== receiverName && <> · {recipient.shopName}</>}{recipient.partner && <span className={own.badge}>{t("Partner")}</span>}{toBy === "email" && recipient.phone && <> · <span dir="ltr">{recipient.phone}</span></>}</p>
+                  ? <p role="status" className={own.notice}>{t("Receiver")}: <b>{receiverName ?? "—"}</b>{recipient.shopName && recipient.shopName !== receiverName && <> · {recipient.shopName}</>}{recipient.partner && <span className={own.badge}>{t("Partner")}</span>}{toBy === "email" && recipient.phone && <> · <span dir="ltr">{formatPhone(recipient.phone)}</span></>}</p>
                   : <p role="status" className={own.notice}>{t("No account has this mobile yet. The transfer creates one; the receiver signs in with this mobile to see the rolls.")}</p>)}
                 <label>{t("Note (optional)")}<input maxLength={500} value={note} onChange={event => setNote(event.target.value)} /></label>
                 <button className={styles.button} disabled={busy || looking || !list.length || !receiverReady || !recipient}>{t("Continue")}</button>
@@ -609,7 +609,7 @@ export default function AccountPage() {
                   return <li key={b.id} className={`${own.item} ${own.car}`}>
                     <button type="button" className={own.carHead} aria-expanded={isOpen} onClick={() => setOpenBatch(isOpen ? null : b.id)}>
                       <div className={own.itemMain}>
-                        <b>{b.toHolder && b.toHolder !== b.toPhone ? b.toHolder : t("Receiver")} {b.toPhone && <span dir="ltr" className={own.plate}>{b.toPhone}</span>}</b>
+                        <b>{b.toHolder && b.toHolder !== b.toPhone ? b.toHolder : t("Receiver")} {b.toPhone && <span dir="ltr" className={own.plate}>{formatPhone(b.toPhone)}</span>}</b>
                         <small>{stamp(b.at)} · {t("{n} roll(s)", { n: b.rolls.length })} · {t("Transfer")} <code dir="ltr">{b.id}</code></small>
                       </div>
                       <div className={own.itemSide}><span className={own.ghost}>{isOpen ? t("Hide details") : t("Show details")}</span></div>
@@ -617,7 +617,7 @@ export default function AccountPage() {
                     {isOpen && <div className={`${own.itemExtra} ${own.carBody}`}>
                       <dl className={own.facts}>
                         <dt>{t("Receiver")}</dt><dd>{b.toHolder ?? "—"}</dd>
-                        <dt>{t("Mobile")}</dt><dd dir="ltr">{b.toPhone ?? "—"}</dd>
+                        <dt>{t("Mobile")}</dt><dd dir="ltr">{b.toPhone ? formatPhone(b.toPhone) : "—"}</dd>
                         <dt>{t("Date")}</dt><dd>{stamp(b.at)}</dd>
                         {b.note && <><dt>{t("Note")}</dt><dd>{b.note}</dd></>}
                       </dl>
@@ -731,7 +731,7 @@ export default function AccountPage() {
           <section>
             <h2>{t("Sign-in & contact")}</h2>
             <dl className={own.facts}>
-              <dt>{t("Mobile")}</dt><dd dir="ltr" className={own.phoneFact}>{user.phone && countryOfPhone(user.phone) && <Flag code={countryOfPhone(user.phone)!} />}{user.phone ?? t("not set")}</dd>
+              <dt>{t("Mobile")}</dt><dd dir="ltr" className={own.phoneFact}>{user.phone && countryOfPhone(user.phone) && <Flag code={countryOfPhone(user.phone)!} />}{user.phone ? formatPhone(user.phone) : t("not set")}</dd>
               {(EMAIL_VERIFICATION || user.email) && <><dt>{t("Email")}</dt><dd dir="ltr">{user.email ?? t("not set")}</dd></>}
             </dl>
             <p className={own.muted}>{t("Rolls are transferred to your mobile and warranty cards are registered to it.")}</p>

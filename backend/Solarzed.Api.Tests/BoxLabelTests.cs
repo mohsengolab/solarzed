@@ -62,11 +62,11 @@ public class BoxLabelTests
         public Task GiveTo(string rollNo, string phone) => new BoxTransferService(Db).Transfer(new([rollNo], null, phone, null, null), "admin");
         public void Dispose() { Db.Dispose(); Connection.Dispose(); }
     }
-    const string Customer = "09121111111";
+    const string Customer = "+989121111111";
     /// <summary>Serial Number of the fixture roll: the only code that opens activation.</summary>
     const string Serial = "SZ-TEST-26-000001";
-    static RegisterRequest Registration(string phone = "09121111111") => new("ppf", "Toyota", "Camry", "Test Customer", phone,
-        "TEST123", "JTDBE32K123456789", "FORGED", "INV-TEST", "2026-01-15", "Test Seller", "09122222222", "Test Shop", ["rear"], ["hood"],
+    static RegisterRequest Registration(string phone = "+989121111111") => new("ppf", "Toyota", "Camry", "Test Customer", phone,
+        "TEST123", "JTDBE32K123456789", "FORGED", "INV-TEST", "2026-01-15", "Test Seller", "+989122222222", "Test Shop", ["rear"], ["hood"],
         new() { ["rear"] = new(110, 60) });
     static async Task Error(int status, Func<Task> action) => Assert.Equal(status, (await Assert.ThrowsAsync<ActivationError>(action)).Status);
 
@@ -220,7 +220,7 @@ public class BoxLabelTests
         await f.GiveTo(label.Id, Installer);
         (await f.Db.CoverageSettings.SingleAsync()).TintFilmYears = 10; await f.Db.SaveChangesAsync();
         // The form's phone is ignored; the customer's mobile the installer enters is the warranty owner.
-        var request = new ActivateBoxRequest(Serial, Registration("09129999999"), 30m, Customer);
+        var request = new ActivateBoxRequest(Serial, Registration("+989129999999"), 30m, Customer);
         await Error(400, () => f.Service.Activate(request with { UsedLengthM = 0 }, Installer, partner, Photos()));
         await Error(400, () => f.Service.Activate(request with { UsedLengthM = 30.001m }, Installer, partner, Photos()));
         var first = await f.Service.Activate(request, Installer, partner, Photos());
@@ -248,11 +248,11 @@ public class BoxLabelTests
         var detail = await transfers.Detail(label.Id.ToLowerInvariant(), Installer);
         Assert.Equal("TEST123", Assert.Single(detail.Installs).Warranty.Plate);
         Assert.Contains(detail.History, h => h.Note == "Warranty activated");
-        await Error(404, () => transfers.Detail(label.Id, "09124444444"));
+        await Error(404, () => transfers.Detail(label.Id, "+989124444444"));
         await Error(409, () => f.Service.Activate(request, Installer, partner, Photos()));
         var another = request with { Registration = request.Registration with { Vin = "JTDBE32K123456788", Plate = "OTHER123" }, UsedLengthM = 120m };
-        Assert.False((await f.Service.Info(Serial, "09124444444", installer: true)).CanRegister);
-        Assert.Null((await f.Service.Info(Serial, "09124444444", installer: true)).RemainingLengthM);
+        Assert.False((await f.Service.Info(Serial, "+989124444444", installer: true)).CanRegister);
+        Assert.Null((await f.Service.Info(Serial, "+989124444444", installer: true)).RemainingLengthM);
         Assert.Equal(120m, (await f.Service.Info(Serial, Installer, installer: true)).RemainingLengthM);
         var second = await f.Service.Activate(another, Installer, partner, Photos());
         Assert.NotEqual(first.Code, second.Code);
@@ -281,7 +281,7 @@ public class BoxLabelTests
         var portal = new PortalService(f.Db, f.Sms);
         Assert.True(await portal.CanSeePhotos(Customer, done.Code));
         Assert.True(await portal.CanSeePhotos(Installer, done.Code));
-        Assert.False(await portal.CanSeePhotos("09124444444", done.Code));
+        Assert.False(await portal.CanSeePhotos("+989124444444", done.Code));
         Assert.False(await portal.CanSeePhotos(Customer, "0000000"));
     }
 
@@ -298,8 +298,8 @@ public class BoxLabelTests
         f.Db.WarrantyRegistrations.AddRange(
             Reg("A1", Customer, Installer, Installer),          // registered through the installer form
             Reg("A2", Installer, Installer, null),              // registered before the partner account was approved
-            Reg("A3", "09128888888", Installer, null),          // older registration naming the installer as seller
-            Reg("A4", "09128888888", "09126666666", "09127777777")); // another installer's work
+            Reg("A3", "+989128888888", Installer, null),          // older registration naming the installer as seller
+            Reg("A4", "+989128888888", "+989126666666", "+989127777777")); // another installer's work
         await f.Db.SaveChangesAsync();
         var portal = new PortalService(f.Db, f.Sms);
         var refs = (await portal.Installed(Installer)).Select(x => x.Warranty.FilmSerial + ":" + x.Warranty.Plate).Order().ToArray();
@@ -367,7 +367,7 @@ public class BoxLabelTests
         Assert.Empty(await f.Db.PortalUsers.ToListAsync());
 
         challenge.CreatedAt = DateTime.UtcNow.AddMinutes(-5); await f.Db.SaveChangesAsync();
-        var second = await portal.SendCode("09121111111", default);
+        var second = await portal.SendCode("+989121111111", default);
         var user = await portal.Verify(second.Id, f.Sms.LastCode);
         Assert.Equal(Customer, user.Phone);
         Assert.NotNull(user.LastLoginAt);
@@ -462,7 +462,7 @@ public class BoxLabelTests
 
     // ── Installer partners and counter review ───────────────────────────────
 
-    const string Installer = "09125555555";
+    const string Installer = "+989125555555";
     static byte[] Jpeg() => [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4, 5, 6, 7, 8];
     static PhotoUpload[] Photos() => PhotoRules.Validate([("vehicle", Jpeg()), ("film", Jpeg())]);
 
@@ -488,9 +488,9 @@ public class BoxLabelTests
         await Error(403, () => f.Service.Activate(request, Installer, partner, Photos()));                                    // only approved partners
         partner.Partner = PartnerStatus.Approved;
         await Error(403, () => f.Service.Activate(request, Installer, partner, Photos()));                                    // the roll is not in the installer's account yet
-        await f.GiveTo(label.Id, "09127777777");                                                                             // with a seller: still not the installer's
+        await f.GiveTo(label.Id, "+989127777777");                                                                             // with a seller: still not the installer's
         await Error(403, () => f.Service.Activate(request, Installer, partner, Photos()));
-        await new BoxTransferService(f.Db).TransferAsHolder(new([label.Id], Installer, null, null), "09127777777");          // seller → installer
+        await new BoxTransferService(f.Db).TransferAsHolder(new([label.Id], Installer, null, null), "+989127777777");          // seller → installer
 
         var result = await f.Service.Activate(request, Installer, partner, Photos());
         var w = await f.Db.WarrantyRegistrations.SingleAsync();
@@ -506,7 +506,7 @@ public class BoxLabelTests
         var stored = await f.Db.BoxLabels.SingleAsync();
         Assert.Equal(Installer, stored.HolderPhone);
         Assert.Equal(130m, stored.RemainingLengthM);
-        var next = request with { Registration = Registration("09126666666") with { Vin = "JTDBE32K123456788" }, CustomerPhone = "09126666666" };
+        var next = request with { Registration = Registration("+989126666666") with { Vin = "JTDBE32K123456788" }, CustomerPhone = "+989126666666" };
         await Error(403, () => f.Service.Activate(next with { CustomerPhone = null }, Customer));   // customers never register
         await f.Service.Activate(next, Installer, partner, Photos());
         Assert.Equal(2, await f.Db.WarrantyRegistrations.CountAsync(x => x.InstallerPhone == Installer));
@@ -561,7 +561,7 @@ public class BoxLabelTests
         Assert.Contains(System.Text.Json.JsonSerializer.Serialize(WarrantyService.MaskPlate(w.Plate)).Trim('"'), System.Text.Json.JsonSerializer.Serialize(found.Value));
         Assert.DoesNotContain(w.Plate, System.Text.Json.JsonSerializer.Serialize(found.Value));   // the plate is masked like the VIN
         Assert.DoesNotContain(w.Code, System.Text.Json.JsonSerializer.Serialize(found.Value));   // the warranty number is never shown
-        var other = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await api.Owner("JTDBE32K123456789", "09129999999"));
+        var other = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await api.Owner("JTDBE32K123456789", "+989129999999"));
         Assert.DoesNotContain(w.Plate, System.Text.Json.JsonSerializer.Serialize(other.Value));
         Assert.IsType<Microsoft.AspNetCore.Mvc.BadRequestObjectResult>(await api.Owner("SHORT", Customer));
         var masked = System.Text.Json.JsonSerializer.Serialize(WarrantyService.MaskPlate(w.Plate)).Trim('"');
@@ -655,7 +655,7 @@ public class BoxLabelTests
 
         // Adding by mobile approves a new partner directly, keyed by the canonical mobile.
         Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await api.Add(new("+98 912 777 7777", "Karaj PPF", null, null, "Iran", "Karaj"), default));
-        Assert.Equal(PartnerStatus.Approved, (await f.Db.PortalUsers.SingleAsync(u => u.Phone == "09127777777")).Partner);
+        Assert.Equal(PartnerStatus.Approved, (await f.Db.PortalUsers.SingleAsync(u => u.Phone == "+989127777777")).Partner);
         Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await api.List(null, null, default));
 
         user.Partner = PartnerStatus.Suspended;

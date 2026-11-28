@@ -4,7 +4,7 @@ import { useEffect, useState, FormEvent } from "react";
 import { portalLogin, portalSendCode, PortalChannel, PortalUser } from "@/lib/api";
 import { useT } from "@/lib/i18n/client";
 import type { CountryCode } from "libphonenumber-js/mobile";
-import { isValidMobile, toE164 } from "@/lib/countries";
+import { formatPhone, isValidMobile, toE164 } from "@/lib/countries";
 import PhoneInput from "./PhoneInput";
 import styles from "@/app/(site)/activate/activate.module.css";
 
@@ -38,7 +38,7 @@ export default function PortalSignIn({ onSignedIn, intro, smsAvailable = true, e
     try {
       const result = await portalSendCode(target, channel);
       setChallenge(result.challengeId);
-      setSentTo(result.phone ?? result.email ?? target);
+      setSentTo(result.phone ? formatPhone(result.phone) : result.email ?? (channel === "sms" ? formatPhone(target) : target));
       setCode(""); setCooldown(result.retryAfterSeconds);
     } catch (ex) { setError(ex instanceof Error ? t(ex.message) : t("Could not send the verification code.")); }
     finally { setBusy(false); }

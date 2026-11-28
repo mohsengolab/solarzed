@@ -12,8 +12,8 @@ namespace Solarzed.Api.Tests;
 public class WarrantyTests
 {
     static RegisterRequest Request() => new("tint", "Toyota", "Camry", "Sample Customer",
-        "09121111111", "DEMO123", "JTDBE32K123456789", "UNKNOWN-ROLL", "INV1", "2026-01-15",
-        "Sample Seller", "09123456789", "Sample Shop", ["left-front", "right-front", "rear"], null,
+        "+989121111111", "DEMO123", "JTDBE32K123456789", "UNKNOWN-ROLL", "INV1", "2026-01-15",
+        "Sample Seller", "+989123456789", "Sample Shop", ["left-front", "right-front", "rear"], null,
         new() { ["left-front"] = new(80, 50), ["right-front"] = new(85, 55), ["rear"] = new(100, 40) });
 
     static AppDbContext Database() => new(new DbContextOptionsBuilder<AppDbContext>()
@@ -28,12 +28,25 @@ public class WarrantyTests
     public void NormalizesPhones(string input, string expected) =>
         Assert.Equal(expected, WarrantyService.NormalizePhone(input));
 
+    [Theory]
+    [InlineData("۰۹۱۲۲ ۲۲۲ ۲۲۲", "+989122222222")]
+    [InlineData("00989122222222", "+989122222222")]
+    [InlineData("+971 50 123 4567", "+971501234567")]
+    [InlineData("00971501234567", "+971501234567")]
+    [InlineData("971501234567", "+971501234567")]
+    public void StoresEveryMobileWithItsCountryCode(string input, string expected) =>
+        Assert.Equal(expected, PortalService.CanonicalPhone(input));
+
+    [Fact]
+    public void OldLocalSpellingsStillMatchTheInternationalMobile() =>
+        Assert.Equal(["+989122222222", "09122222222", "989122222222", "00989122222222"], PortalService.PhoneVariants("+989122222222"));
+
     [Fact]
     public void ValidatesGlassAndNormalizesRegistration()
     {
         var (error, registration) = WarrantyService.Validate(Request());
         Assert.Null(error);
-        Assert.Equal("09123456789", registration!.SellerPhone);
+        Assert.Equal("+989123456789", registration!.SellerPhone);
         Assert.Equal(Request().Windows, JsonSerializer.Deserialize<string[]>(registration.AreasJson));
         Assert.Matches("^SZ-[A-Z0-9]{16}$", registration.Code);
     }
@@ -234,7 +247,7 @@ public class WarrantyTests
         db.Products.Add(new Product { Code = "SV-70", Name = "SunVision Ceramic 70", Series = "Ceramic", Type = WarrantyType.Tint });
         db.Rolls.Add(new Roll { Id = "SZ-CPT30614374-2611-4827153-ABC", ModelCode = "SV-70", RollNo = "CPT30614374", Batch = "B1", Supplier = "SECRETSUP" });
         db.BoxLabels.Add(new BoxLabel { Id = "CPT30614374", TokenHash = "h", ProtectedToken = "p", RollId = "SZ-CPT30614374-2611-4827153-ABC",
-            Product = "SV-70", Type = WarrantyType.Tint, HolderPhone = "09120000000", Holder = "Secret Shop", ActivatedAt = new DateTime(2026, 11, 3) });
+            Product = "SV-70", Type = WarrantyType.Tint, HolderPhone = "+989120000000", Holder = "Secret Shop", ActivatedAt = new DateTime(2026, 11, 3) });
         db.Rolls.Add(new Roll { Id = "SZ-CPT40000001-2611-1111111-ABC", ModelCode = "SV-70", RollNo = "CPT40000001", Batch = "B1", Supplier = "SECRETSUP" });
         db.Rolls.Add(new Roll { Id = "SZ-CPT40000002-2611-2222222-ABC", ModelCode = "SV-70", RollNo = "CPT40000002", Batch = "B1", Supplier = "S", Status = RollStatus.Void });
         await db.SaveChangesAsync();
@@ -254,7 +267,7 @@ public class WarrantyTests
             Assert.Equal("SunVision Ceramic 70", r.GetProperty("product").GetString());
             Assert.True(r.GetProperty("activated").GetBoolean());
             var json = r.GetRawText();
-            foreach (var secret in new[] { "SECRETSUP", "09120000000", "Secret Shop", "4827153" }) Assert.DoesNotContain(secret, json);
+            foreach (var secret in new[] { "SECRETSUP", "+989120000000", "Secret Shop", "4827153" }) Assert.DoesNotContain(secret, json);
         }
 
         var noCard = await Check("CPT40000001");

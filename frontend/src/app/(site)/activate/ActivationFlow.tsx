@@ -10,6 +10,9 @@ import { makeT, type T } from "@/lib/i18n";
 import { useLang, useT } from "@/lib/i18n/client";
 import CarWindows, { DEFAULT_WINDOWS, MIN_FILM_USED_M, PANEL_LABELS, filmLengthProblem } from "./CarWindows";
 import styles from "./activate.module.css";
+import { countryFromText, countryOfPhone, formatPhone, isValidMobile, toE164 } from "@/lib/countries";
+import PhoneInput from "@/components/PhoneInput";
+import type { CountryCode } from "libphonenumber-js/mobile";
 
 const panels = ["hood", "front-bumper", "roof", "trunk", "rear-bumper", "left-front-fender", "right-front-fender", "left-doors", "right-doors", "left-rear-quarter", "right-rear-quarter", "mirrors"];
 const fields = [
@@ -66,6 +69,10 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
   // Approved installer partners register for the customer's mobile, with photos; the counter then reviews them.
   const installer = user?.partner === "approved";
   const [customerPhone, setCustomerPhone] = useState("");
+  const [phoneCountry, setPhoneCountry] = useState<CountryCode | null>(null);
+  // The customer usually lives where the installer works: start from the installer's own country.
+  const customerCountry: CountryCode = phoneCountry ?? countryFromText(user?.country)?.code ?? countryOfPhone(user?.phone) ?? "IR";
+  const customerMobile = toE164(customerPhone, customerCountry);
   const [country, setCountry] = useState("");
   const [photos, setPhotos] = useState<PhotoSet>({});
 
@@ -89,15 +96,16 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
     event.preventDefault(); if (!info || !user) return;
     if (!areas.length) { setError(t("Select the installed windows or protected panels.")); return; }
     if (info.type === "tint") { const problem = filmLengthProblem(areas, usedLength, info.widthCm, t); if (problem) { setError(problem); return; } }
+    if (installer && !isValidMobile(customerPhone, customerCountry)) { setError(t("Enter the customer's mobile number.")); return; }
     if (installer && !photosComplete(photos)) { setError(t("Add a photo of the vehicle with its plate and of the installed film.")); return; }
     setBusy(true); setError("");
     try {
       // Window film needs the meters used (checked above against the selected glass); for PPF they stay optional.
       const used = usedLength.trim() ? Number(usedLength) : null;
-      const registration = { ...form, installer: installer ? (user.shopName ?? "") : form.installer, phone: installer ? customerPhone : user.phone, type: info.type, filmSerial: info.id, windows: info.type === "tint" ? areas : undefined,
+      const registration = { ...form, installer: installer ? (user.shopName ?? "") : form.installer, phone: installer ? customerMobile : user.phone, type: info.type, filmSerial: info.id, windows: info.type === "tint" ? areas : undefined,
         panels: info.type === "ppf" ? areas : undefined };
       const completed = installer
-        ? await installerActivation(token, registration, used, customerPhone, country || user.country || "", photos)
+        ? await installerActivation(token, registration, used, customerMobile, country || user.country || "", photos)
         : await completeActivation(token, registration, used);
       setResult(completed);
       setInfo({ ...info, activated: true, canRegister: true, remainingLengthM: completed.remainingLengthM });
@@ -157,11 +165,11 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
       {user?.phone && info.activated && !info.canRegister && <p role="status">{t("This roll is registered to another installer account.")} <Link href="/account#warranty">{t("View my warranties")}</Link></p>}
       {user?.phone && info.canRegister && <form onSubmit={activate}>
         {installer
-          ? <p>{t("Installer")}: <b>{user.shopName}</b> (<span dir="ltr">{user.phone}</span>). {t("Enter the customer's details and the installation photos. The warranty is registered to the customer's mobile and becomes active after the counter approves the photos.")}</p>
-          : <p>{t("Signed in as")} <b dir="ltr">{user.phone}</b>. {t("Enter the installation details. Coverage starts from the installation date under the approved product terms.")}</p>}
+          ? <p>{t("Installer")}: <b>{user.shopName}</b> (<span dir="ltr">{formatPhone(user.phone)}</span>). {t("Enter the customer's details and the installation photos. The warranty is registered to the customer's mobile and becomes active after the counter approves the photos.")}</p>
+          : <p>{t("Signed in as")} <b dir="ltr">{formatPhone(user.phone)}</b>. {t("Enter the installation details. Coverage starts from the installation date under the approved product terms.")}</p>}
         {user.partner === "pending" && <p role="status">{t("Your installer application is waiting for approval. Until then, this card registers as your own warranty.")}</p>}
         {installer && <div className={styles.grid}>
-          <label>{t("Customer mobile")}<input required dir="ltr" type="tel" inputMode="tel" maxLength={20} placeholder="09…" value={customerPhone} onChange={event => setCustomerPhone(event.target.value)} /></label>
+          <PhoneInput label={t("Customer mobile")} country={customerCountry} onCountry={setPhoneCountry} value={customerPhone} onChange={setCustomerPhone} />
           <label>{t("Country of installation")}<input maxLength={100} placeholder={user.country ?? t("Iran")} value={country} onChange={event => setCountry(event.target.value)} /></label>
         </div>}
         {installer && <p />}

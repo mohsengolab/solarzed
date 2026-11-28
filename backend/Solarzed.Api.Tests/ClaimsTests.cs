@@ -18,9 +18,9 @@ public class ClaimsTests
         var db = Database();
         db.WarrantyRegistrations.Add(new WarrantyRegistration
         {
-            Code = code, Type = WarrantyType.Tint, Vin = "1HGCM82633A004352", Owner = "Owner", Phone = "09120000000", Plate = "12A345",
+            Code = code, Type = WarrantyType.Tint, Vin = "1HGCM82633A004352", Owner = "Owner", Phone = "+989120000000", Plate = "12A345",
             Make = "Make", Model = "Model", FilmSerial = "S", InvoiceNumber = "I", Installed = new DateOnly(2026, 1, 1),
-            SellerName = "Seller", SellerPhone = "09120000001", Installer = "Installer", Status = WarrantyStatus.Active,
+            SellerName = "Seller", SellerPhone = "+989120000001", Installer = "Installer", Status = WarrantyStatus.Active,
         });
         await db.SaveChangesAsync();
         return db;
