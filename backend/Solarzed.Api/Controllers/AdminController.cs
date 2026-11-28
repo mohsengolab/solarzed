@@ -648,8 +648,9 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
         {
             durations = new
             {
-                tint = new { film = s.TintFilmYears, install = s.TintInstallYears },
-                ppf = new { film = s.PpfFilmYears, install = s.PpfInstallYears }
+                // One warranty only (the film warranty); there is no installation warranty period.
+                tint = new { film = s.TintFilmYears },
+                ppf = new { film = s.PpfFilmYears }
             },
             warrantyCodeLength = s.WarrantyCodeLength
         });
@@ -663,8 +664,6 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
         {
             if (period?.Film is int film && film is not (3 or 5 or 7 or 10))
                 return BadRequest(new { error = "Film warranty must be 3, 5, 7 or 10 years." });
-            if (period?.Install is int install && install is not (1 or 2 or 3))
-                return BadRequest(new { error = "Installation warranty must be 1, 2 or 3 years." });
         }
 
         var s = await db.CoverageSettings.FirstOrDefaultAsync();
@@ -672,9 +671,9 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
         var before = new { s.TintFilmYears, s.TintInstallYears, s.PpfFilmYears, s.PpfInstallYears, s.WarrantyCodeLength };
 
         s.TintFilmYears = req.Durations?.Tint?.Film;
-        s.TintInstallYears = req.Durations?.Tint?.Install;
+        s.TintInstallYears = null;   // one warranty only: no installation warranty
         s.PpfFilmYears = req.Durations?.Ppf?.Film;
-        s.PpfInstallYears = req.Durations?.Ppf?.Install;
+        s.PpfInstallYears = null;
         if (req.WarrantyCodeLength is int len)
         {
             if (len is < 6 or > 29) return BadRequest(new { error = "Warranty code length must be between 6 and 29 characters." });
@@ -740,4 +739,4 @@ public record RollHistoryEvent(DateTime At, string Kind, string? From, string? T
     DateOnly? Installed = null, string? Status = null);
 public record SettingsRequest(DurationsDto? Durations, int? WarrantyCodeLength);
 public record DurationsDto(PeriodDto? Tint, PeriodDto? Ppf);
-public record PeriodDto(int? Film, int? Install);
+public record PeriodDto(int? Film);

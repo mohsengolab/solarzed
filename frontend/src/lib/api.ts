@@ -90,8 +90,8 @@ const FarsiStrings = {
   "No customers match these filters.": "مشتری‌ای با این فیلترها یافت نشد.",
   // Settings
   "Coverage periods": "دوره‌های پوشش",
-  "Tint – film warranty": "فیلم شیشه – گارانتی فیلم", "Tint – installation warranty": "فیلم شیشه – گارانتی نصب",
-  "PPF – film warranty": "PPF – گارانتی فیلم", "PPF – installation warranty": "PPF – گارانتی نصب",
+  "Tint – film warranty": "فیلم شیشه – گارانتی فیلم",
+  "PPF – film warranty": "PPF – گارانتی فیلم",
   "Not set": "تعیین نشده", "Save periods ↗": "ذخیره دوره‌ها ↗",
   "Warranty code length (characters)": "طول کد گارانتی (کاراکتر)",
   "Characters after the SZ- prefix. Existing warranties keep their code.":

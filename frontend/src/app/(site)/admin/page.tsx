@@ -1075,7 +1075,7 @@ function RollsPanel() {
 
 function SettingsPanel() {
   const canEdit = useCan()("settings.edit");
-  const [vals, setVals] = useState({ tintFilm: null as number | null, tintInstall: null as number | null, ppfFilm: null as number | null, ppfInstall: null as number | null });
+  const [vals, setVals] = useState({ tintFilm: null as number | null, ppfFilm: null as number | null });
   const [codeLength, setCodeLength] = useState(16);
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState(false);
@@ -1083,8 +1083,8 @@ function SettingsPanel() {
 
   useEffect(() => {
     adminGetSettings().then((d: unknown) => {
-      const dd = d as { durations: { tint: { film: number | null; install: number | null }; ppf: { film: number | null; install: number | null } }; warrantyCodeLength: number };
-      setVals({ tintFilm: dd.durations.tint.film, tintInstall: dd.durations.tint.install, ppfFilm: dd.durations.ppf.film, ppfInstall: dd.durations.ppf.install });
+      const dd = d as { durations: { tint: { film: number | null }; ppf: { film: number | null } }; warrantyCodeLength: number };
+      setVals({ tintFilm: dd.durations.tint.film, ppfFilm: dd.durations.ppf.film });
       setCodeLength(dd.warrantyCodeLength ?? 16);
       setLoaded(true);
     }).catch((ex: unknown) => setMsg(fa(errorText(ex, fa("Could not load coverage periods.")))));
@@ -1094,7 +1094,7 @@ function SettingsPanel() {
     e.preventDefault();
     setSaving(true); setMsg("");
     try {
-      await adminSaveSettings({ durations: { tint: { film: vals.tintFilm, install: vals.tintInstall }, ppf: { film: vals.ppfFilm, install: vals.ppfInstall } }, warrantyCodeLength: codeLength });
+      await adminSaveSettings({ durations: { tint: { film: vals.tintFilm }, ppf: { film: vals.ppfFilm } }, warrantyCodeLength: codeLength });
       setMsg(fa("Saved."));
     } catch (ex: unknown) {
       setMsg(fa(errorText(ex, fa("Error"))));
@@ -1119,7 +1119,7 @@ function SettingsPanel() {
             <label key={x.key}>{fa(x.label)}
               <select value={String(vals[x.key])} onChange={e => sel(x.key, e.target.value)}>
                 <option value="null">{fa("Not set")}</option>
-                {(x.key.endsWith("Film") ? [3, 5, 7, 10] : [1, 2, 3]).map(n => <option key={n} value={n}>{n.toLocaleString("fa-IR")} سال</option>)}
+                {[3, 5, 7, 10].map(n => <option key={n} value={n}>{n.toLocaleString("fa-IR")} سال</option>)}
               </select>
             </label>
           ))}

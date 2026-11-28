@@ -12,7 +12,7 @@ import { printBarcodeLabels } from "./barcode";
 import SerialInput from "@/components/SerialInput";
 
 type Roll = { id: string; rollNo?: string | null; modelCode: string; type: "tint" | "ppf"; qc: string; status: string; supplier: string; lengthM: number | null };
-type CoverageSettings = { durations: Record<"tint" | "ppf", { film: number | null; install: number | null }> };
+type CoverageSettings = { durations: Record<"tint" | "ppf", { film: number | null }> };
 const message = (error: unknown) => error instanceof Error ? fa(error.message) : fa("The request failed.");
 
 export default function BoxLabelsPanel({ onSettings }: { onSettings: () => void }) {

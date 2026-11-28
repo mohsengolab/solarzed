@@ -138,18 +138,18 @@ public class WarrantyTests
     }
 
     [Theory]
-    [InlineData(4, 2)]
-    [InlineData(0, 1)]
-    [InlineData(-1, 1)]
-    [InlineData(5, 5)]
-    [InlineData(10000, 1)]
-    public async Task InvalidPeriodsDoNotChangeSettings(int film, int install)
+    [InlineData(4)]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(1)]
+    [InlineData(10000)]
+    public async Task InvalidPeriodsDoNotChangeSettings(int film)
     {
         using var db = Database();
         db.CoverageSettings.Add(new CoverageSetting { TintFilmYears = 5, TintInstallYears = 2 });
         await db.SaveChangesAsync();
         Assert.IsType<BadRequestObjectResult>(await Admin(db).SaveSettings(
-            new(new(new(film, install), new(null, null)), null)));
+            new(new(new(film), new(null)), null)));
         Assert.Equal(5, (await db.CoverageSettings.SingleAsync()).TintFilmYears);
     }
 
@@ -160,7 +160,7 @@ public class WarrantyTests
     {
         using var db = Database();
         var admin = Admin(db);
-        Assert.IsType<OkObjectResult>(await admin.SaveSettings(new(new(new(5, 2), new(7, 3)), null)));
+        Assert.IsType<OkObjectResult>(await admin.SaveSettings(new(new(new(5), new(7)), null)));
         var row = WarrantyService.Validate(Request() with { Type = type, Panels = ["hood"] }).Entity!;
         db.WarrantyRegistrations.Add(row);
         await db.SaveChangesAsync();
@@ -173,7 +173,7 @@ public class WarrantyTests
         Assert.IsType<OkObjectResult>(await admin.Decision(row.Code, new("rejected", "Incorrect serial")));
         Assert.Null(row.FilmEnds);
         Assert.Null(WarrantyService.ToPublic(row).Coverage);
-        Assert.IsType<OkObjectResult>(await admin.SaveSettings(new(new(new(null, null), new(null, null)), null)));
+        Assert.IsType<OkObjectResult>(await admin.SaveSettings(new(new(new(null), new(null)), null)));
         await admin.Decision(row.Code, new("active", null));
         Assert.Null(row.FilmEnds);
         Assert.Null(row.InstallEnds);
