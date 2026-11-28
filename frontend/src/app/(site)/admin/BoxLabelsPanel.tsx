@@ -109,7 +109,7 @@ export default function BoxLabelsPanel({ onSettings }: { onSettings: () => void 
   if (!canManage) {
     return (
       <section>
-        <header className={styles.panelHead}><div><span className={styles.eyebrow}>بارکد کارتن</span><h1>{fa("Box serials")}</h1></div>
+        <header className={styles.panelHead}><div><span className={styles.eyebrow}>بارکد ROLL NO</span><h1>{fa("Box serials")}</h1></div>
           <button type="button" className={styles.ghost} onClick={() => load().catch(ex => setError(message(ex)))}>{fa("Refresh")}</button>
         </header>
         {error && <p role="alert" className={labelsStyle.error}>{error}</p>}
@@ -138,7 +138,7 @@ export default function BoxLabelsPanel({ onSettings }: { onSettings: () => void 
 
   return (
     <section>
-      <header className={styles.panelHead}><div><span className={styles.eyebrow}>بارکد کارتن و کارت گارانتی</span><h1>برچسب کارتن و کارت گارانتی</h1></div></header>
+      <header className={styles.panelHead}><div><span className={styles.eyebrow}>بارکد ROLL NO و کارت گارانتی</span><h1>برچسب کارتن و کارت گارانتی</h1></div></header>
       {error && <p role="alert" className={labelsStyle.error}>{error}</p>}
       {loaded && !smsReady && <p role="status" className={labelsStyle.notice}>پیامک هنوز متصل نیست. برچسب‌ها و کارت‌ها را می‌توانید آماده کنید، اما نمایندگان و مشتریان تا اتصال پیامک نمی‌توانند وارد سایت شوند.</p>}
       <div className={labelsStyle.columns}>

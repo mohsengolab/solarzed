@@ -92,7 +92,7 @@ public class ActivationSmsSender(HttpClient http, IConfiguration configuration, 
         }
         if (FarazConfigured)
         {
-            if (!Regex.IsMatch(phone, @"^(?:09\d{9}|\+?989\d{9})$")) throw new ActivationError(400, "Faraz requires an Iranian mobile number, for example 09123456789.");
+            if (!Regex.IsMatch(phone, @"^(?:09\d{9}|\+?989\d{9})$")) throw new ActivationError(400, "Faraz requires an Iranian mobile number, for example +98 912 345 6789.");
             using var faraz = new HttpRequestMessage(HttpMethod.Post, FarazEndpoint);
             faraz.Headers.Add("SOAPAction", "\"SendSMSByPattern\"");
             faraz.Content = new StringContent(FarazEnvelope(configuration["Faraz:Sender"]!, phone,

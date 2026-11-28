@@ -260,7 +260,7 @@ export function ReviewPanel() {
         <dl className={own.facts}>
           <dt>VIN</dt><dd dir="ltr">{item.vin}</dd>
           <dt>مشتری</dt><dd>{item.owner} · <span dir="ltr">{item.ownerPhone}</span></dd>
-          <dt>محصول / کارتن</dt><dd>{item.product ?? "—"} · <code dir="ltr">{item.carton}</code></dd>
+          <dt>محصول / ROLL NO</dt><dd>{item.product ?? "—"} · <code dir="ltr">{item.carton}</code></dd>
           <dt>تاریخ نصب</dt><dd>{date(item.installed)}</dd>
           <dt>کشور</dt><dd>{item.country ?? "—"}</dd>
           <dt>متراژ مصرفی</dt><dd>{item.usedLengthM != null ? `${fa(String(item.usedLengthM))} متر` : "—"}</dd>

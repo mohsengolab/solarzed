@@ -134,7 +134,7 @@ export function CustomersPanel() {
       downloadExcel("customers", rows.map(r => ({ ...r, status: C_STATUS[r.status] ?? r.status, type: C_TYPE[r.type] ?? r.type,
         createdAt: r.createdAt ? new Date(r.createdAt).toLocaleDateString(FA_DATE) : "" })), [
         ["owner", "مشتری"], ["phone", "موبایل"], ["make", "برند خودرو"], ["model", "مدل خودرو"], ["vin", "VIN"], ["plate", "پلاک"],
-        ["code", "کد گارانتی"], ["type", "نوع محصول"], ["status", "وضعیت"], ["filmSerial", "Serial Number"], ["invoiceNumber", "شماره فاکتور"],
+        ["code", "کد گارانتی"], ["type", "نوع محصول"], ["status", "وضعیت"], ["filmSerial", "ROLL NO"], ["invoiceNumber", "شماره فاکتور"],
         ["installer", "نصاب"], ["country", "کشور"], ["installed", "تاریخ نصب"], ["filmEnds", "پایان گارانتی فیلم"], ["createdAt", "تاریخ ثبت"],
       ]);
       setExportMsg(`${fa(String(rows.length))} ردیف در فایل اکسل ذخیره شد.`);

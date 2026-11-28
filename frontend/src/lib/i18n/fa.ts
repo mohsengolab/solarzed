@@ -39,7 +39,7 @@ const fa: Record<string, string> = {
   "One brand. One standard.": "یک برند. یک استاندارد.",
   "Checked every batch": "بررسی تک‌تک بچ‌ها",
   "Each production batch is verified against the approved specification before it carries a Solarzed product name.": "هر بچ تولید پیش از گرفتن نام محصول سولارزد با مشخصات مصوب مطابقت داده می‌شود.",
-  "A serial for every roll": "یک شماره برای هر رول",
+  "A serial for every roll": "یک Serial Number برای هر رول",
   "A unique Serial Number and batch number connect each installation back to its source.": "Serial Number یکتا و شماره بچ، هر نصب را به منشأ آن متصل می‌کند.",
   "A digital warranty": "گارانتی دیجیتال",
   "Customers find their warranty card by VIN or mobile number — anytime.": "مشتری کارت گارانتی خود را هر زمان با VIN یا شماره موبایل پیدا می‌کند.",
@@ -753,7 +753,7 @@ const fa: Record<string, string> = {
   "Rolls in use": "رول‌های در حال مصرف",
   "Rolls you started on vehicles. Open a roll to see the meters left and every vehicle and warranty it was used for.": "رول‌هایی که مصرفشان را روی خودرو شروع کرده‌اید. روی هر رول بزنید تا متراژ باقی‌مانده و همهٔ خودروها و گارانتی‌هایی که با آن ثبت شده را ببینید.",
   "This roll is not in your account.": "این رول در حساب شما نیست.",
-  "QR code of {id}": "کد QR رول {id}",
+  "QR code of {id}": "کد QR برای Serial Number {id}",
   "Download QR": "دانلود QR",
   "The QR code on this roll's warranty card. Scan it to register another vehicle from this roll.": "کد QR کارت گارانتی این رول. برای ثبت خودروی دیگری با همین رول، آن را اسکن کنید.",
   // Added 2026-11-28

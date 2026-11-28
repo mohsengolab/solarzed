@@ -45,14 +45,18 @@ public class PortalService(AppDbContext db, IActivationSmsSender sms, IEmailSend
     static readonly Regex Iranian = new(@"^(?:\+98|0098|98|0)?(9\d{9})$");
     static readonly Regex EmailRx = new(@"^[^@\s]{1,64}@[^@\s]{1,190}\.[A-Za-z]{2,63}$");
 
-    /// <summary>One spelling per mobile, so 0912…, +98912… and ۰۹۱۲… all name the same account.</summary>
+    /// <summary>
+    /// One international spelling per mobile (+&lt;country code&gt;&lt;number&gt;), so 0912…, +98912… and ۰۹۱۲… all name
+    /// the same account. A bare 09… with no country code is still read as Iranian, for numbers typed before the country picker.
+    /// </summary>
     public static string CanonicalPhone(string? raw)
     {
         var phone = WarrantyService.NormalizePhone((raw ?? "").Trim());
         var ir = Iranian.Match(phone);
-        if (ir.Success) return "0" + ir.Groups[1].Value;
-        if (!Regex.IsMatch(phone, @"^\+?\d{7,15}$")) throw new ActivationError(400, "Enter a valid mobile number.");
-        return phone;
+        if (ir.Success) return "+98" + ir.Groups[1].Value;
+        if (!Regex.IsMatch(phone, @"^\+?\d{7,15}$")) throw new ActivationError(400, "Enter a valid mobile number with its country code.");
+        if (phone.StartsWith("00")) return "+" + phone[2..];
+        return phone.StartsWith('+') || phone.StartsWith('0') ? phone : "+" + phone;
     }
 
     public static string CanonicalEmail(string? raw)
@@ -63,9 +67,15 @@ public class PortalService(AppDbContext db, IActivationSmsSender sms, IEmailSend
     }
 
     /// <summary>Spellings a mobile may have been stored with before canonicalisation.</summary>
-    public static string[] PhoneVariants(string canonical) => canonical.StartsWith("09") && canonical.Length == 11
-        ? [canonical, "+98" + canonical[1..], "98" + canonical[1..], "0098" + canonical[1..]]
-        : [canonical];
+    public static string[] PhoneVariants(string canonical)
+    {
+        if (canonical.StartsWith("09") && canonical.Length == 11) canonical = "+98" + canonical[1..];
+        if (!canonical.StartsWith('+')) return [canonical];
+        var digits = canonical[1..];
+        return canonical.StartsWith("+989") && canonical.Length == 13
+            ? [canonical, "0" + digits[2..], digits, "00" + digits]
+            : [canonical, digits, "00" + digits];
+    }
 
     public SmsPolicy Policy => SmsPolicy.From(config);
 

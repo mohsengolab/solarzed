@@ -121,9 +121,11 @@ public static class WarrantyService
 
         var phone = NormalizePhone(req.Phone.Trim());
         if (!PhoneRx.IsMatch(phone)) return ("phone invalid", null);
+        phone = PortalService.CanonicalPhone(phone);
 
         var sellerPhone = NormalizePhone(req.SellerPhone.Trim());
         if (!PhoneRx.IsMatch(sellerPhone)) return ("sellerPhone invalid", null);
+        sellerPhone = PortalService.CanonicalPhone(sellerPhone);
 
         if (!DateOnly.TryParseExact(req.Installed, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.None, out var installed))

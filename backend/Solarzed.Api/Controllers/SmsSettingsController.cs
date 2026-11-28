@@ -177,8 +177,8 @@ public class SmsSettingsController(IConfiguration config, IWebHostEnvironment en
     [EnableRateLimiting("sms-test")]
     public async Task<IActionResult> Test(SmsTestRequest req, CancellationToken ct)
     {
-        var phone = (req.Phone ?? "").Trim();
-        if (!Regex.IsMatch(phone, @"^(?:09\d{9}|\+?989\d{9})$")) return BadRequest(new { error = "Enter an Iranian mobile number, for example 09123456789." });
+        var phone = WarrantyService.NormalizePhone((req.Phone ?? "").Trim());
+        if (!Regex.IsMatch(phone, @"^(?:09\d{9}|\+?989\d{9})$")) return BadRequest(new { error = "Enter an Iranian mobile number, for example +98 912 345 6789." });
         if (!sender.Configured) return BadRequest(new { error = "SMS is not connected or is paused." });
         var code = RandomNumberGenerator.GetInt32(0, 1000000).ToString("D6");
         try

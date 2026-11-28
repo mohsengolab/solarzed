@@ -67,7 +67,7 @@ public static class Permissions
             new("settings.view", "دیدن تنظیمات"),
             new("settings.edit", "تغییر تنظیمات پوشش گارانتی")]),
         new("confidential", "اطلاعات محرمانه", [
-            new("codes.view", "دیدن کد کامل گارانتی و شناسه رول (و ویرایش Batch، تأمین‌کننده و ابعاد)")]),
+            new("codes.view", "دیدن کد کامل گارانتی و Serial Number (و ویرایش Batch، تأمین‌کننده و ابعاد)")]),
     ];
 
     public static readonly HashSet<string> All = Catalog.SelectMany(p => p.Items).Select(i => i.Key).ToHashSet();
