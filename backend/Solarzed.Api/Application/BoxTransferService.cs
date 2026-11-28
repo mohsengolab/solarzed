@@ -418,9 +418,9 @@ public class BoxTransferService(AppDbContext db)
         var sentLabels = await db.BoxLabels.AsNoTracking().Where(x => sentIds.Contains(x.Id)).ToListAsync();
         var sent = (await Held(sentLabels)).Select(b => b with
         {
-            HeldSince = null, RemainingM = b.LengthM, UsedM = 0, Installs = 0, ActivatedAt = null,
+            RollId = null, HeldSince = null, RemainingM = b.LengthM, UsedM = 0, Installs = 0, ActivatedAt = null,
         }).ToArray();
-        return new(await Held(boxes), outgoing.Select(View).ToArray(), await Held(used), sent);
+        return new((await Held(boxes)).Select(OwnView).ToArray(), outgoing.Select(View).ToArray(), await Held(used), sent);
     }
 
     /// <summary>One roll the signed-in account holds: what it is, how much is left, the vehicles it went on and its hand-overs.</summary>
@@ -439,8 +439,14 @@ public class BoxTransferService(AppDbContext db)
             photos.GetValueOrDefault(w.Code), w.CreatedAt)).ToArray();
         var history = await db.BoxTransfers.AsNoTracking().Where(x => x.LabelId == label.Id && (x.FromPhone == phone || x.ToPhone == phone))
             .OrderByDescending(x => x.At).ThenByDescending(x => x.Id).Take(50).ToListAsync();
-        return new((await Held([label]))[0], installs, history.Select(View).ToArray());
+        return new(OwnView((await Held([label]))[0]), installs, history.Select(View).ToArray());
     }
+
+    /// <summary>
+    /// A roll as its holder sees it: the Serial Number (the warranty card's QR, which activates the roll) shows only
+    /// once the roll was activated on a vehicle. Before that it stays on the card inside the carton.
+    /// </summary>
+    static HeldBox OwnView(HeldBox b) => b.ActivatedAt == null ? b with { RollId = null } : b;
 
     sealed class NoSms : IActivationSmsSender
     {

@@ -101,6 +101,25 @@ public class BoxTransferTests
     }
 
     [Fact]
+    public async Task HolderSeesTheSerialNumberOnlyOnceTheRollIsActivated()
+    {
+        using var f = new Fixture();
+        var ids = await f.Issue(3);
+        await f.Transfers.Transfer(To(RepA, ids), "admin");
+        await f.Transfers.TransferAsHolder(new([ids[2]], Shop, null, null), RepA);
+        var used = await f.Db.BoxLabels.SingleAsync(x => x.Id == ids[1]);
+        used.ActivatedAt = DateTime.UtcNow;
+        await f.Db.SaveChangesAsync();
+
+        var mine = await f.Transfers.Mine(RepA);
+        Assert.Null(Assert.Single(mine.Boxes).RollId);
+        Assert.Equal("SZ-TEST-26-000001", Assert.Single(mine.Used!).RollId);
+        Assert.Null(Assert.Single(mine.Sent!).RollId);
+        Assert.Null((await f.Transfers.Detail(ids[0], RepA)).Roll.RollId);
+        Assert.Equal("SZ-TEST-26-000001", (await f.Transfers.Detail(ids[1], RepA)).Roll.RollId);
+    }
+
+    [Fact]
     public async Task SenderSeesTheReceiversNameAndCanTransferByEmail()
     {
         using var f = new Fixture();

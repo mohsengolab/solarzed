@@ -73,7 +73,7 @@ export default function RollCards({ rolls, phone, selected, onToggle, onToggleAl
                 {box.void && <span className={`${own.status} ${own.s_rejected}`}>{t("Void")}</span>}
                 {box.activatedAt && <span className={`${own.status} ${own.s_active}`}>{t("In use")}</span>}</b>
               <span className={own.rollName}>{box.productName ?? box.product}{box.productName && <small dir="ltr"> · {box.product}</small>}</span>
-              {box.rollId && <small><bdi>{t("Serial Number")}:</bdi> <code dir="ltr">{box.rollId}</code></small>}
+              {box.activatedAt && box.rollId && <small><bdi>{t("Serial Number")}:</bdi> <code dir="ltr">{box.rollId}</code></small>}
               <small>{[box.widthCm != null ? t("{n} cm wide", { n: n(box.widthCm) }) : null, rollYearsText(t, box),
                 box.installs ? t("{n} installation(s)", { n: box.installs }) : null].filter(Boolean).join(" · ")}</small>
             </span>
@@ -148,7 +148,7 @@ function RollFacts({ box, t, n, date }: { box: HeldBox; t: T; n: (v: number) => 
   const pct = (v: number | null | undefined) => v != null ? `${n(v)}%` : null;
   const rows: [string, string | null][] = [
     ["ROLL NO", box.id],
-    [t("Serial Number"), box.rollId ?? null],
+    [t("Serial Number"), box.activatedAt ? box.rollId ?? null : null],
     [t("Product"), [box.productName, box.product].filter(Boolean).join(" · ")],
     [t("Type"), box.type === "ppf" ? "PPF" : t("Window film")],
     [t("Width"), box.widthCm != null ? t("{n} cm", { n: n(box.widthCm) }) : null],

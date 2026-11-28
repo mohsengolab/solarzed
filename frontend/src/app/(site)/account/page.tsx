@@ -622,11 +622,11 @@ export default function AccountPage() {
                         {b.note && <><dt>{t("Note")}</dt><dd>{b.note}</dd></>}
                       </dl>
                       <div className={own.scroll}><table className={own.table}>
-                        <thead><tr><th>ROLL NO</th><th>{t("Serial Number")}</th><th>{t("Product")}</th><th>{t("Size")}</th><th>{t("Warranty")}</th><th>{t("Specs")}</th></tr></thead>
+                        <thead><tr><th>ROLL NO</th><th>{t("Product")}</th><th>{t("Size")}</th><th>{t("Warranty")}</th><th>{t("Specs")}</th></tr></thead>
                         <tbody>{b.rolls.map(id => { const r = sentBoxes.find(x => x.id === id); return <tr key={id}>
                           <td><code dir="ltr">{id}</code></td>
-                          {r ? <><td><code dir="ltr">{r.rollId ?? "—"}</code></td><td>{r.productName ?? r.product} · {r.type.toUpperCase()}</td><td dir="ltr">{rollSize(r)}</td><td>{rollYears(t, r)}</td><td dir="ltr"><small>{rollSpecs(r)}</small></td></>
-                            : <td colSpan={5} className={own.muted}>—</td>}
+                          {r ? <><td>{r.productName ?? r.product} · {r.type.toUpperCase()}</td><td dir="ltr">{rollSize(r)}</td><td>{rollYears(t, r)}</td><td dir="ltr"><small>{rollSpecs(r)}</small></td></>
+                            : <td colSpan={4} className={own.muted}>—</td>}
                         </tr>; })}</tbody>
                       </table></div>
                     </div>}
