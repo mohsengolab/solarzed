@@ -73,6 +73,7 @@ export default function RollCards({ rolls, phone, selected, onToggle, onToggleAl
                 {box.void && <span className={`${own.status} ${own.s_rejected}`}>{t("Void")}</span>}
                 {box.activatedAt && <span className={`${own.status} ${own.s_active}`}>{t("In use")}</span>}</b>
               <span className={own.rollName}>{box.productName ?? box.product}{box.productName && <small dir="ltr"> · {box.product}</small>}</span>
+              {box.rollId && <small><bdi>{t("Serial Number")}:</bdi> <code dir="ltr">{box.rollId}</code></small>}
               <small>{[box.widthCm != null ? t("{n} cm wide", { n: n(box.widthCm) }) : null, rollYearsText(t, box),
                 box.installs ? t("{n} installation(s)", { n: box.installs }) : null].filter(Boolean).join(" · ")}</small>
             </span>
