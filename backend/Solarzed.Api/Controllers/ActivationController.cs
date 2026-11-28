@@ -22,8 +22,12 @@ public class ActivationController(BoxLabelService labels, AppDbContext db, Warra
         var session = await HttpContext.AuthenticateAsync(PortalAuth.Scheme);
         // Approved installers open a carton by its Serial Number alone (the QR on new cards holds only that).
         var id = PortalAuth.Id(session.Principal);
-        var installer = id != null && await db.PortalUsers.AnyAsync(u => u.Id == id && u.Active && u.Partner == PartnerStatus.Approved);
-        try { return Ok(await labels.Info(request.Token, PortalAuth.Phone(session.Principal), installer)); }
+        // The account's current mobile, not the sign-in cookie's: a cookie issued before mobiles moved to +98… still
+        // says 0912…, which would hide every roll the account holds.
+        var user = id == null ? null : await db.PortalUsers.AsNoTracking()
+            .Where(u => u.Id == id && u.Active).Select(u => new { u.Phone, u.Partner }).FirstOrDefaultAsync();
+        var installer = user?.Partner == PartnerStatus.Approved;
+        try { return Ok(await labels.Info(request.Token, user?.Phone, installer)); }
         catch (ActivationError ex) { return StatusCode(ex.Status, new { error = ex.Message }); }
     }
 
@@ -31,7 +35,9 @@ public class ActivationController(BoxLabelService labels, AppDbContext db, Warra
     public async Task<IActionResult> Complete(ActivateBoxRequest request)
     {
         Response.Headers.CacheControl = "no-store";
-        var phone = PortalAuth.Phone(User);
+        var id = PortalAuth.Id(User);
+        var phone = id == null ? null : await db.PortalUsers.AsNoTracking()
+            .Where(u => u.Id == id && u.Active).Select(u => u.Phone).FirstOrDefaultAsync();
         if (phone == null) return Unauthorized(new { error = "Sign in with your mobile number first." });
         try
         {
