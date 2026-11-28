@@ -110,7 +110,7 @@ export function ReportWarranties() {
       downloadExcel("warranty-report", rows.map(w => ({ ...w, status: W_STATUS[w.status] ?? w.status, type: TYPE[w.type] ?? w.type,
         createdAt: w.createdAt ? new Date(w.createdAt).toLocaleDateString(FA_DATE) : "" })), [
         ["code", "کد گارانتی"], ["status", "وضعیت"], ["type", "نوع محصول"], ["owner", "مالک"], ["phone", "موبایل"],
-        ["make", "برند خودرو"], ["model", "مدل خودرو"], ["vin", "VIN"], ["plate", "پلاک"], ["filmSerial", "Serial Number"],
+        ["make", "برند خودرو"], ["model", "مدل خودرو"], ["vin", "VIN"], ["plate", "پلاک"], ["filmSerial", "ROLL NO"],
         ["usedLengthM", "مصرف (متر)"], ["invoiceNumber", "شماره فاکتور"], ["installer", "نصاب / فروشنده"], ["country", "کشور"],
         ["installed", "تاریخ نصب"], ["filmEnds", "پایان گارانتی فیلم"], ["createdAt", "تاریخ ثبت"],
       ]);
@@ -122,7 +122,7 @@ export function ReportWarranties() {
   return <>
     <DateRange {...range} onChange={setRange} label={by === "created" ? "تاریخ ثبت" : "تاریخ نصب"} />
     <FilterBar active={countActive(f)} onClear={() => setF(W_FILTERS)}>
-      <label className={s.wide}>جستجو<input type="search" placeholder="کد، مالک، موبایل، VIN، پلاک، Serial Number، فاکتور" value={f.q} onChange={set("q")} /></label>
+      <label className={s.wide}>جستجو<input type="search" placeholder="کد، مالک، موبایل، VIN، پلاک، ROLL NO، فاکتور" value={f.q} onChange={set("q")} /></label>
       <label>تاریخ بر اساس<select value={by} onChange={e => setBy(e.target.value as typeof by)}><option value="created">تاریخ ثبت</option><option value="installed">تاریخ نصب</option></select></label>
       <label>وضعیت<select value={f.status} onChange={set("status")}><option value="">همه وضعیت‌ها</option><option value="active">فعال</option><option value="pending">در انتظار</option><option value="rejected">رد شده</option></select></label>
       <label>نوع محصول<select value={f.type} onChange={set("type")}><option value="">همه انواع</option><option value="tint">فیلم شیشه</option><option value="ppf">PPF</option></select></label>
@@ -155,7 +155,7 @@ export function ReportWarranties() {
         <table className={s.table}><thead><tr>
           <SortTh column="code" label="کد" {...sortProps} /><SortTh column="status" label="وضعیت" {...sortProps} /><SortTh column="type" label="نوع" {...sortProps} />
           <SortTh column="owner" label="مالک" {...sortProps} /><th>موبایل</th><SortTh column="make" label="خودرو" {...sortProps} /><th>پلاک</th>
-          <th>Serial Number</th><SortTh column="installer" label="نصاب" {...sortProps} /><SortTh column="installed" label="نصب" {...sortProps} />
+          <th>ROLL NO</th><SortTh column="installer" label="نصاب" {...sortProps} /><SortTh column="installed" label="نصب" {...sortProps} />
           <SortTh column="filmEnds" label="پایان فیلم" {...sortProps} /><SortTh column="createdAt" label="ثبت" {...sortProps} />
         </tr></thead><tbody>
           {list.items.map(w => <tr key={w.code}>

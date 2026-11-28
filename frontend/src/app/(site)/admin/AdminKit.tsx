@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { qs, fa, type Paged } from "@/lib/api";
 import s from "./admin.module.css";
 import { downloadXlsx, type Cell } from "@/lib/xlsx";
+import { formatPhone } from "@/lib/countries";
 
 export type Filters = Record<string, string | number | boolean | null | undefined>;
 export const errorText = (e: unknown, fallback = "درخواست ناموفق بود.") => e instanceof Error ? e.message : fallback;
@@ -93,5 +94,7 @@ export const countActive = (f: Filters, defaults: Filters = {}) =>
 /** Excel (.xlsx) export: one column per field, header in bold, right-to-left sheet. */
 export function downloadExcel(name: string, rows: Record<string, unknown>[], columns: [key: string, header: string][]) {
   const value = (v: unknown): Cell => v === null || v === undefined ? "" : typeof v === "number" || typeof v === "boolean" ? v : String(v);
-  downloadXlsx(name, columns.map(c => c[1]), rows.map(r => columns.map(c => value(r[c[0]]))));
+  // Mobiles go out with their country code (+98 912 …), the same as on screen.
+  const cell = (r: Record<string, unknown>, key: string) => key === "phone" && typeof r[key] === "string" && r[key] ? formatPhone(r[key] as string) : value(r[key]);
+  downloadXlsx(name, columns.map(c => c[1]), rows.map(r => columns.map(c => cell(r, c[0]))));
 }
