@@ -3,7 +3,6 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import { CATEGORIES, seriesHref } from "@/lib/catalog";
 import { getCatalog } from "@/lib/liveCatalog";
-import LanguageSwitch from "@/components/LanguageSwitch";
 import { makeT } from "@/lib/i18n";
 import { LANDING, landingHref, type LandingLang } from "./landingCopy";
 import mega from "./mega-menu.module.css";
@@ -52,7 +51,7 @@ async function ProductsMenu({ lang }: { lang: LandingLang }) {
   );
 }
 
-/** The site header. Pass `lang` to translate the labels and show the language switch (landing and product pages). */
+/** The site header. Pass `lang` to translate the labels. The language switch sits in the fixed corner (SiteControls). */
 export default function SiteHeader({ lang }: { lang?: LandingLang }) {
   const t = LANDING[lang ?? "en"].header;
   return (
@@ -72,7 +71,6 @@ export default function SiteHeader({ lang }: { lang?: LandingLang }) {
       </nav>
       <Brand lang={lang} />
       <div className="sv-header-actions">
-        {lang && <LanguageSwitch className="sv-lang" label={t.language} current={lang} />}
         <Link className="sv-dealer" href="/account">{t.dealer}</Link>
         <Link className="sv-button" href="/contact">{t.contacts}</Link>
       </div>

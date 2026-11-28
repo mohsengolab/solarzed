@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import LegacyHead from "../../(home)/_shared/LegacyHead";
 import { isLandingLang, landingDir } from "../../(home)/_shared/landingCopy";
+import SiteControls from "@/components/SiteControls";
 import { LangProvider } from "@/lib/i18n/client";
 
 // Persian and Arabic landing pages (/fa, /ar). They need their own root layout so <html> carries
@@ -25,9 +26,9 @@ export default async function LandingLayout({ children, params }: LayoutProps<"/
   const { lang } = await params;
   if (!isLandingLang(lang) || lang === "en") notFound();
   return (
-    <html data-scroll-behavior="smooth" lang={lang} dir={landingDir(lang)}>
+    <html data-scroll-behavior="smooth" lang={lang} dir={landingDir(lang)} suppressHydrationWarning>
       <LegacyHead />
-      <body><LangProvider lang={lang}>{children}</LangProvider></body>
+      <body><LangProvider lang={lang}><SiteControls />{children}</LangProvider></body>
     </html>
   );
 }

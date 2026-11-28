@@ -5,10 +5,6 @@ export const isLandingLang = (value: string): value is LandingLang => (LANDING_L
 export const landingHref = (lang: LandingLang) => (lang === "en" ? "/" : `/${lang}`);
 export const landingDir = (lang: LandingLang) => (lang === "en" ? "ltr" : "rtl");
 
-/** Shown in the header language switch, each in its own language. */
-export const LANG_NAMES: Record<LandingLang, string> = { en: "English", fa: "فارسی", ar: "العربية" };
-export const LANG_SHORT: Record<LandingLang, string> = { en: "EN", fa: "فا", ar: "ع" };
-
 type Stat = [value: string, label: string];
 type Fact = [value: string, label: string, text: string];
 type Card = { tag: string; title: string; text: string };
@@ -20,7 +16,7 @@ export type LandingCopy = {
     products: string; warranty: string; about: string;
     activate: string; check: string; verify: string; policy: string;
     dealer: string; contacts: string; openMenu: string; viewAll: string; colors: string;
-    categories: Record<string, string>; tagline: string; language: string;
+    categories: Record<string, string>; tagline: string;
   };
   footer: { contacts: string; policy: string; check: string; verify: string; dealer: string; note: string };
   hero: {
@@ -64,7 +60,7 @@ const en: LandingCopy = {
     activate: "Activate a warranty", check: "Check warranty", verify: "Authenticity check", policy: "Warranty policy",
     dealer: "DEALER SIGN-IN ↗", contacts: "CONTACTS", openMenu: "Open menu", viewAll: "View all products →", colors: "colors",
     categories: { tint: "Window Tint", ppf: "PPF", "color-ppf": "Color PPF" },
-    tagline: "WINDOW FILMS & PAINT PROTECTION", language: "Language",
+    tagline: "WINDOW FILMS & PAINT PROTECTION",
   },
   footer: {
     contacts: "CONTACTS", policy: "WARRANTY POLICY", check: "CHECK WARRANTY",
@@ -78,7 +74,7 @@ const en: LandingCopy = {
     stats: [["3", "Warranty areas"], ["5", "Windows mapped"], ["1", "Tracking code"], ["24/7", "Online lookup"]],
     scroll: "Scroll to content",
   },
-  marquee: ["FILM WARRANTY", "INSTALLATION WARRANTY", "DIGITAL CERTIFICATE", "TRACEABLE SERIALS", "FIVE-WINDOW MAP", "DEALER NETWORK"],
+  marquee: ["FILM WARRANTY", "AUTHORIZED INSTALLERS", "DIGITAL CERTIFICATE", "TRACEABLE SERIALS", "FIVE-WINDOW MAP", "DEALER NETWORK"],
   intro: {
     title: ["Window films for your vehicle.", "A clear record for every installation."],
     features: [
@@ -140,7 +136,7 @@ const fa: LandingCopy = {
     activate: "فعال‌سازی گارانتی", check: "استعلام گارانتی", verify: "بررسی اصالت کالا", policy: "شرایط گارانتی",
     dealer: "ورود نمایندگان ↗", contacts: "تماس با ما", openMenu: "باز کردن منو", viewAll: "مشاهده همه محصولات ←", colors: "رنگ",
     categories: { tint: "فیلم شیشه", ppf: "PPF", "color-ppf": "PPF رنگی" },
-    tagline: "فیلم شیشه و محافظ رنگ خودرو", language: "زبان",
+    tagline: "فیلم شیشه و محافظ رنگ خودرو",
   },
   footer: {
     contacts: "تماس با ما", policy: "شرایط گارانتی", check: "استعلام گارانتی",
@@ -216,7 +212,7 @@ const ar: LandingCopy = {
     activate: "تفعيل الضمان", check: "الاستعلام عن الضمان", verify: "التحقق من الأصالة", policy: "شروط الضمان",
     dealer: "دخول الوكلاء ↗", contacts: "اتصل بنا", openMenu: "فتح القائمة", viewAll: "عرض جميع المنتجات ←", colors: "ألوان",
     categories: { tint: "أفلام النوافذ", ppf: "PPF", "color-ppf": "PPF ملوّن" },
-    tagline: "أفلام النوافذ وحماية الطلاء", language: "اللغة",
+    tagline: "أفلام النوافذ وحماية الطلاء",
   },
   footer: {
     contacts: "اتصل بنا", policy: "شروط الضمان", check: "الاستعلام عن الضمان",
@@ -234,7 +230,7 @@ const ar: LandingCopy = {
   intro: {
     title: ["أفلام نوافذ لسيارتك.", "سجل واضح لكل تركيب."],
     features: [
-      ["الراحة والحماية", "اكتشف أفلام تظليل السيارات واحتفظ بطراز الفيلم ورقم اللفّة والزجاج المُظلَّل موثّقة لسيارتك."],
+      ["الراحة والحماية", "اكتشف أفلام تظليل السيارات واحتفظ بطراز الفيلم و Serial Number والزجاج المُظلَّل موثّقة لسيارتك."],
       ["تركيب قابل للتتبّع", "من النوافذ الجانبية اليسرى واليمنى إلى الزجاج الخلفي، سجّل بدقة أين رُكِّب فيلم سولارزد ومن قام بالتركيب."],
     ],
     more: "اعرف المزيد", boxAlt: "العبوة الأصلية لمنتج سولارزد", boxCaption: "عبوة سولارزد الأصلية",

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import LegacyHead from "./_shared/LegacyHead";
+import SiteControls from "@/components/SiteControls";
 import { LangProvider } from "@/lib/i18n/client";
 import { dirOf } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n/server";
@@ -61,9 +62,9 @@ export const viewport: Viewport = { themeColor: "#102a43" };
 export default async function HomeLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
   return (
-    <html data-scroll-behavior="smooth" lang={lang} dir={dirOf(lang)}>
+    <html data-scroll-behavior="smooth" lang={lang} dir={dirOf(lang)} suppressHydrationWarning>
       <LegacyHead />
-      <body><LangProvider lang={lang}>{children}</LangProvider></body>
+      <body><LangProvider lang={lang}><SiteControls />{children}</LangProvider></body>
     </html>
   );
 }

@@ -1,0 +1,35 @@
+/*
+ * Night theme for the home, landing and product pages, matching the rest of the site.
+ * Night is the default; the day/night button sets html[data-theme="light"], which keeps the original light look.
+ */
+html:not([data-theme=light]){
+  color-scheme:dark;
+  --paper:#040b1c;--subtle:#0d2040;
+  --sz-ink:#fff;--sz-text:#c3d4e3;--sz-muted:#93aac0;
+  --sz-surface:#0a1830;--sz-line:#ffffff1a;--sz-line-2:#ffffff2e;
+  --sz-teal-soft:#1fc3cf1f;--sz-teal-ink:#8ff3f6;
+  --sz-shadow-sm:0 1px 2px #0006,0 2px 8px #0004;
+  --sz-shadow:0 2px 4px #0005,0 12px 32px -8px #0008;
+  --sz-shadow-lg:0 30px 60px -20px #000c;
+  --szd-card:#0d2040;
+}
+html:not([data-theme=light]) body{background:#040b1c;color:#e2eaf2}
+html:not([data-theme=light]) ::selection{color:#fff}
+
+/* Cards and surfaces that were plain white. */
+html:not([data-theme=light]) :is(
+  .sv-feature:hover,.sv-intro figure,.secondary-action,.sv-registration-actions a:hover,
+  .sv-dropdown>div,.vehicle-fields,.window-shortcuts button,.sms-preview,.lookup-panel,.guide-aside,
+  .guide-body article,.faq details,.contact-editorial form,.inquiry-card,.inquiry-tabs button:hover,
+  .solarzed-form .type-card,.solarzed-form input,.lookup-row input,.inquiry-row input,
+  .contact-editorial :is(input,select,textarea)
+){background-color:var(--szd-card)}
+html:not([data-theme=light]) :is(.window-selector,.support-grid>article,.solarzed-form .type-card:has(input:checked)){
+  background:linear-gradient(180deg,var(--szd-card),var(--sz-surface))}
+html:not([data-theme=light]) .policy-version{background:linear-gradient(90deg,var(--sz-teal-soft),var(--szd-card));border-color:#1fc3cf40}
+html:not([data-theme=light]) :is(.eyebrow,.sms-help,.inquiry-notice.info){border-color:#1fc3cf40}
+html:not([data-theme=light]) .claim-timeline>div>b{box-shadow:0 0 0 5px #040b1c}
+html:not([data-theme=light]) .window-story .feature-list li span{background:var(--szd-card);border-color:#1fc3cf40}
+html:not([data-theme=light]) .feature-list li{border-color:var(--sz-line-2)}
+html:not([data-theme=light]) .window-illustration{background:radial-gradient(60% 60% at 40% 45%,#1fc3cf2e,transparent 75%),linear-gradient(145deg,#0d2040,#071531);border-color:var(--sz-line)}
+html:not([data-theme=light]) .sv-contact p{color:var(--sz-text)}

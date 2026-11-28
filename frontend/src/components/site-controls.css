@@ -1,0 +1,85 @@
+/*
+ * Day/night button and language switch, fixed in the same corner of every page
+ * (home, product, landing, site and admin pages). Self-contained: the home pages don't load the site stylesheet.
+ */
+.sz-corner {
+  --szc-bg: rgb(4 11 28 / 0.85);
+  --szc-fg: #fff;
+  --szc-line: rgb(255 255 255 / 0.18);
+  --szc-teal: #1fc3cf;
+  position: fixed;
+  top: 112px;
+  right: 16px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  direction: ltr;
+}
+html[data-theme="light"] .sz-corner {
+  --szc-bg: rgb(244 248 251 / 0.85);
+  --szc-fg: #0b1d3a;
+  --szc-line: rgb(11 29 58 / 0.18);
+}
+
+.sz-corner .sz-lang {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--szc-line);
+  background: var(--szc-bg);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.15);
+}
+.sz-corner .sz-lang button {
+  width: 32px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--szc-fg);
+  font: 700 11px/1 "Plus Jakarta Sans", Vazirmatn, sans-serif;
+  letter-spacing: normal;
+  cursor: pointer;
+}
+.sz-corner .sz-lang button:lang(fa), .sz-corner .sz-lang button:lang(ar) { font: 700 13px/1 Vazirmatn, sans-serif; }
+.sz-corner .sz-lang button:hover { color: var(--szc-teal); }
+.sz-corner .sz-lang button[aria-pressed="true"] { background: var(--szc-teal); color: #06223a; }
+
+.sz-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--szc-line);
+  background: var(--szc-bg);
+  backdrop-filter: blur(8px);
+  color: var(--szc-fg);
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.15);
+}
+.sz-theme-toggle:hover { border-color: var(--szc-teal); }
+.sz-theme-toggle span { font-size: 18px; line-height: 1; }
+.sz-theme-toggle .sz-icon-moon,
+html[data-theme="light"] .sz-theme-toggle .sz-icon-sun { display: none; }
+html[data-theme="light"] .sz-theme-toggle .sz-icon-moon { display: inline; }
+
+/* Phones: one compact row in the bottom corner, clear of headings and form fields. */
+@media (max-width: 600px) {
+  .sz-corner { top: auto; bottom: 16px; right: 12px; flex-direction: row; }
+  .sz-corner .sz-lang { flex-direction: row; }
+  .sz-corner .sz-lang button { width: 30px; }
+  .sz-theme-toggle { width: 36px; height: 36px; }
+  /* Room under the footer so the row never hides the last links. */
+  body:has(.sz-corner) { padding-bottom: 64px; }
+}
+@media print { .sz-corner { display: none; } }

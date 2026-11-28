@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import ThemeToggle from "@/components/ThemeToggle";
-import LanguageSwitch from "@/components/LanguageSwitch";
+import SiteControls, { ThemeInit } from "@/components/SiteControls";
 import { LangProvider } from "@/lib/i18n/client";
 import { dirOf } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n/server";
-
-// Applies the saved day/night choice before first paint so it never flashes.
-const THEME_INIT = `try{if(localStorage.getItem("sz-theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://solarzed.com"),
@@ -55,7 +51,7 @@ export default async function RootLayout({
   return (
     <html data-scroll-behavior="smooth" lang={lang} dir={dirOf(lang)} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
+        <ThemeInit />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link
@@ -65,10 +61,7 @@ export default async function RootLayout({
       </head>
       <body>
         <LangProvider lang={lang}>
-          <div className="sz-corner">
-            <LanguageSwitch className="sz-lang" />
-            <ThemeToggle />
-          </div>
+          <SiteControls />
           {children}
         </LangProvider>
       </body>
