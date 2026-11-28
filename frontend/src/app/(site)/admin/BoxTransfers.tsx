@@ -6,6 +6,7 @@ import styles from "./admin.module.css";
 import labelsStyle from "./labels.module.css";
 import SerialInput from "@/components/SerialInput";
 import { backdropProps } from "@/components/backdrop";
+import { digits } from "@/lib/countries";
 
 // Server messages for a rejected batch embed serials and names, so translate the fixed fragments only.
 const FRAGMENTS: [string, string][] = [
@@ -60,9 +61,11 @@ export default function BoxTransfers({ onChanged }: { onChanged?: () => void }) 
   const [done, setDone] = useState("");
   // The receiver's account name fills in once a full mobile is typed (as in the installer's transfer form).
   const [found, setFound] = useState<{ phone: string; name: string | null; registered: boolean } | null>(null);
+  // Persian/Arabic digits from a phone keyboard become Latin ones, so the lookup runs however the mobile is typed.
+  const phoneKey = (phone.trim().startsWith("+") ? "+" : "") + digits(phone);
   useEffect(() => {
-    const value = phone.trim();
-    if (!/^(?:0|\+?98)?9\d{9}$|^\+\d{8,15}$/.test(value.replace(/[\s-]/g, ""))) return;
+    const value = phoneKey;
+    if (!/^(?:0|\+?98)?9\d{9}$|^\+\d{8,15}$/.test(value)) return;
     let live = true;
     const timer = window.setTimeout(() => {
       adminRecipient(value).then(r => {
@@ -73,8 +76,8 @@ export default function BoxTransfers({ onChanged }: { onChanged?: () => void }) 
       }).catch(() => { if (live) setFound(null); });
     }, 400);
     return () => { live = false; window.clearTimeout(timer); };
-  }, [phone]);
-  const recipient = found && found.phone === phone.trim() ? found : null;
+  }, [phoneKey]);
+  const recipient = found && found.phone === phoneKey ? found : null;
 
   const loadHolders = () => boxHolders().then(result => setHolders(result.holders)).catch(ex => setError(message(ex)));
   useEffect(() => {
