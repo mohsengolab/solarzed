@@ -485,7 +485,7 @@ export default function AccountPage() {
           <p className={own.muted}>{t("See every vehicle and the warranty of each roll under")} <button type="button" className={styles.linkButton} onClick={() => go("installations")}>{t("Installations")}</button></p>
         </section>}
 
-        {view === "installations" && <InstallerSection user={user} onUser={setUser} view="installations" rows={installs} reload={loadInstalls} onRegister={() => go("register")} />}
+        {view === "installations" && <InstallerSection user={user} view="installations" rows={installs} reload={loadInstalls} onRegister={() => go("register")} />}
 
         {view === "warranty" && <section>
           <div className={own.sectionHead}>
@@ -755,7 +755,7 @@ export default function AccountPage() {
               </form>}
             </div>}
           </section>
-          <InstallerSection user={user} onUser={setUser} view="profile" />
+          <InstallerSection user={user} view="profile" />
         </>}
       </main>
     </div>

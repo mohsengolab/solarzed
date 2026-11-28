@@ -1,13 +1,11 @@
 "use client";
 
-import { useMemo, useState, FormEvent } from "react";
-import { installerResendPhotos, portalApplyPartner, InstallerWarranty, PhotoSet, PortalUser } from "@/lib/api";
+import { useMemo, useState } from "react";
+import { installerResendPhotos, InstallerWarranty, PhotoSet, PortalUser } from "@/lib/api";
 import PhotoPicker, { photosComplete } from "@/components/PhotoPicker";
-import CountrySelect from "@/components/CountrySelect";
 import VehicleCoverage from "@/components/VehicleCoverage";
 import InstallationPhotos from "@/components/InstallationPhotos";
 import { AREA_LABELS } from "../activate/CarWindows";
-import { citiesOf, countryFromText, findCountry } from "@/lib/countries";
 import { Empty, ListToolbar, Pager, useListView } from "./ListTools";
 import { formatDate } from "@/lib/i18n";
 import { useLang, useT } from "@/lib/i18n/client";
@@ -43,9 +41,9 @@ const text = (c: Car) => c.rows.flatMap(({ warranty: w, ownerPhoneMasked, countr
   [w.make, w.model, w.plate, w.vinMasked, w.filmSerial, w.invoiceNumber, w.installed, ownerPhoneMasked, country ?? ""]).join(" ");
 const statusOf = (c: Car): Status => c.status;
 
-/** Installer partners (همکار): apply in the profile, and follow every vehicle they installed with the warranty of each roll used. */
-export default function InstallerSection({ user, onUser, view, rows = [], reload, onRegister }: {
-  user: PortalUser; onUser: (user: PortalUser) => void; view: "profile" | "installations";
+/** Installer partners (همکار): follow every vehicle they installed with the warranty of each roll used. */
+export default function InstallerSection({ user, view, rows = [], reload, onRegister }: {
+  user: PortalUser; view: "profile" | "installations";
   rows?: InstallerWarranty[]; reload?: () => Promise<unknown>; onRegister?: () => void;
 }) {
   const t = useT();
@@ -53,8 +51,6 @@ export default function InstallerSection({ user, onUser, view, rows = [], reload
   const date = (value: string) => formatDate(lang, value);
   const filters = FILTERS.map(([id, label]) => [id, t(label)] as const);
   const status = user.partner ?? "none";
-  const [apply, setApply] = useState({ shopName: user.shopName ?? "", country: user.country ?? "", city: user.city ?? "" });
-  const applyCode = countryFromText(apply.country)?.code ?? null;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [fixing, setFixing] = useState<string | null>(null);
@@ -63,13 +59,6 @@ export default function InstallerSection({ user, onUser, view, rows = [], reload
   const list = useListView(cars, text, statusOf);
   const [open, setOpen] = useState<string | null>(null);
 
-
-  async function submitApplication(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setMsg("");
-    try { onUser(await portalApplyPartner(apply)); setMsg(t("Application sent. Solarzed will review it.")); }
-    catch (ex) { setMsg(ex instanceof Error ? t(ex.message) : t("Could not send the application.")); }
-    finally { setBusy(false); }
-  }
 
   async function resend(reference: string) {
     if (!photosComplete(photos)) { setMsg(t("Add a photo of the vehicle with its plate and of the installed film.")); return; }
@@ -148,28 +137,10 @@ export default function InstallerSection({ user, onUser, view, rows = [], reload
     </section>;
   }
 
+  // Installers are approved by Solarzed (added by an admin or by a roll transfer), so the profile shows nothing
+  // about partnership unless the account was suspended.
+  if (status !== "suspended") return null;
   return <section>
-    <h2>{t("Installer partner")} {status === "approved" && <small className={own.badge}>{user.shopName}</small>}</h2>
-    {msg && <p role="status" className={own.notice}>{msg}</p>}
-    {status === "approved" && <p>{t("Your partner account is approved. Register vehicles under Register installation and pass cartons on under Rolls.")}</p>}
-    {status === "none" && <>
-      <p>{t("Installers and shops register each installation for the customer: vehicle details, the customer's mobile and photos of the work. Apply once; Solarzed approves your account.")}</p>
-      {!user.phone && <p role="status" className={own.notice}>{t("Add your verified mobile above first.")}</p>}
-      <form onSubmit={submitApplication} className={own.form}>
-        <div className={styles.grid}>
-          <label>{t("Shop / workshop name")}<input required maxLength={200} value={apply.shopName} onChange={e => setApply({ ...apply, shopName: e.target.value })} /></label>
-          <div className={own.field}>
-            <span>{t("Country")}</span>
-            <CountrySelect value={applyCode} label={t("Country")}
-              onChange={code => setApply({ ...apply, country: findCountry(code)?.names.en ?? code, city: code === applyCode ? apply.city : "" })} />
-          </div>
-          <label>{t("City")}<input maxLength={100} list="apply-cities" autoComplete="off" value={apply.city} onChange={e => setApply({ ...apply, city: e.target.value })} />
-            <datalist id="apply-cities">{citiesOf(applyCode, lang).map(c => <option key={c} value={c} />)}</datalist></label>
-        </div>
-        <button className={styles.button} disabled={busy || !user.phone || !apply.shopName.trim()}>{busy ? t("Sending…") : t("Apply as installer")}</button>
-      </form>
-    </>}
-    {status === "pending" && <p className={own.notice}>{t("Your application for {shop} is waiting for approval.", { shop: user.shopName })}</p>}
-    {status === "suspended" && <p role="alert" className={styles.error}>{t("Your installer account is suspended. Please contact Solarzed support.")}</p>}
+    <p role="alert" className={styles.error}>{t("Your installer account is suspended. Please contact Solarzed support.")}</p>
   </section>;
 }
