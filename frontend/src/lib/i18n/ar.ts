@@ -785,5 +785,9 @@ const ar: Record<string, string> = {
   "What is on your card": "ما الذي تعنيه بيانات بطاقتك",
   "Status": "الحالة",
   "ACTIVE means the warranty is in force. UNDER REVIEW means Solarzed is still checking the installation photos.": "ACTIVE يعني أن الضمان سارٍ. UNDER REVIEW يعني أن سولارزد ما زالت تراجع صور التركيب.",
+  "{n} vehicles have a Solarzed warranty. Pick a vehicle to see its coverage and cards.": "{n} سيارات لديها ضمان سولارزد. اختر سيارة لعرض تغطيتها وبطاقاتها.",
+  "Vehicles": "السيارات",
+  "{n} warranty": "{n} ضمان",
+  "{n} warranties": "{n} ضمانات",
 };
 export default ar;

@@ -27,3 +27,16 @@
   .film, .dates, .none { grid-column: 1 / -1; }
   .dates { text-align: left; }
 }
+
+/* Vehicle switcher: one vehicle shown at a time when a mobile has several. */
+.tabsWrap { display: grid; gap: 14px; width: 100%; }
+.tabsLead { margin: 0; font-size: 13px; color: var(--sz-fg-3); text-align: start; }
+.tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.tab { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px 14px; border-radius: 14px; cursor: pointer; text-align: start;
+  font: inherit; color: var(--sz-fg-2); background: rgb(var(--sz-tint) / 0.03); border: 1px solid rgb(var(--sz-tint) / 0.14); transition: border-color .15s, background .15s; }
+.tab:hover { border-color: #1fc3cf88; }
+.tab[aria-selected="true"] { border-color: #1fc3cf; background: #1fc3cf14; box-shadow: inset 0 0 0 1px #1fc3cf; color: var(--sz-fg); }
+.tab b { font-size: 14px; color: var(--sz-fg); }
+.tab small { font-size: 12px; color: var(--sz-fg-3); }
+.tabPlate { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 6px; border: 1px solid rgb(var(--sz-tint) / 0.25); color: var(--sz-fg-1); }
+.tabPanel { display: grid; gap: 22px; }

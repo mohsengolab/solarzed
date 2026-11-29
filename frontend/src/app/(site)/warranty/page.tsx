@@ -5,7 +5,7 @@ import Link from "next/link";
 import { lookupOwner, WarrantyCard } from "@/lib/api";
 import GoldCard from "@/components/GoldCard";
 import CardDetails from "@/components/CardDetails";
-import VehicleCoverage, { byVehicle } from "@/components/VehicleCoverage";
+import VehicleCoverage, { byVehicle, VehicleTabs } from "@/components/VehicleCoverage";
 import { useT } from "@/lib/i18n/client";
 import styles from "./warranty.module.css";
 
@@ -72,11 +72,11 @@ export default function WarrantyPage() {
                 <span>{t("Warranty owner")}</span>
                 <b>{[...new Set(cards.map(c => c.owner).filter(Boolean))].join(" · ")}</b>
               </div>}
-              {byVehicle(cards).map((car, i) => <div key={i} className={styles.cards}>
+              <VehicleTabs cars={byVehicle(cards)}>{car => <div className={styles.cards}>
                 <VehicleCoverage title={`${car[0].make} ${car[0].model} · ${car[0].plate}`}
                   items={car.map(c => ({ ...c, film: c.product }))} />
                 {car.map((c, j) => <div key={j}><GoldCard card={c} /><CardDetails card={c} /></div>)}
-              </div>)}</>}
+              </div>}</VehicleTabs></>}
           </div>}
 
           {error && <p className={styles.errorMsg}>{error}</p>}

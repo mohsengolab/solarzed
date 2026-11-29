@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, type ReactNode } from "react";
 import type { FilmSpecs } from "@/lib/api";
 import { useT } from "@/lib/i18n/client";
 import FilmSpecsLine from "./FilmSpecs";
@@ -69,6 +70,30 @@ export default function VehicleCoverage({ items, title }: { items: CoverageItem[
     {tint.length > 0 && <><h4 className={css.group}>{t("Windows")}</h4><Rows items={tint} parts={WINDOWS} uncovered /></>}
     {ppf.length > 0 && <><h4 className={css.group}>{t("Body panels")}</h4><Rows items={ppf} parts={PANELS} uncovered={false} /></>}
   </section>;
+}
+
+type CarLike = { make: string; model: string; plate: string; status?: string };
+
+/**
+ * One vehicle at a time: with two or more vehicles on one mobile, a row of vehicle tabs picks which one is shown,
+ * instead of stacking every vehicle's coverage and cards into one long page.
+ */
+export function VehicleTabs<T extends CarLike>({ cars, children }: { cars: T[][]; children: (car: T[]) => ReactNode }) {
+  const t = useT();
+  const [picked, setPicked] = useState(0);
+  const at = Math.min(picked, Math.max(cars.length - 1, 0));
+  if (cars.length < 2) return <>{cars[0] ? children(cars[0]) : null}</>;
+  return <div className={css.tabsWrap}>
+    <p className={css.tabsLead}>{t("{n} vehicles have a Solarzed warranty. Pick a vehicle to see its coverage and cards.", { n: cars.length })}</p>
+    <div className={css.tabs} role="tablist" aria-label={t("Vehicles")}>
+      {cars.map((car, i) => <button key={i} type="button" role="tab" aria-selected={i === at} className={css.tab} onClick={() => setPicked(i)}>
+        <b>{car[0].make} {car[0].model}</b>
+        <span dir="ltr" className={css.tabPlate}>{car[0].plate}</span>
+        <small>{t(car.length === 1 ? "{n} warranty" : "{n} warranties", { n: car.length })}</small>
+      </button>)}
+    </div>
+    <div role="tabpanel" className={css.tabPanel}>{children(cars[at])}</div>
+  </div>;
 }
 
 /** Groups warranties by vehicle (VIN, make and model), newest installation first. */

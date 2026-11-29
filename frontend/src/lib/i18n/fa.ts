@@ -785,5 +785,9 @@ const fa: Record<string, string> = {
   "What is on your card": "اطلاعات روی کارت شما",
   "Status": "وضعیت",
   "ACTIVE means the warranty is in force. UNDER REVIEW means Solarzed is still checking the installation photos.": "ACTIVE یعنی گارانتی فعال و معتبر است. UNDER REVIEW یعنی سولارزد هنوز در حال بررسی عکس‌های نصب است.",
+  "{n} vehicles have a Solarzed warranty. Pick a vehicle to see its coverage and cards.": "{n} خودرو گارانتی سولارزد دارند. یک خودرو را انتخاب کنید تا پوشش و کارت‌های آن را ببینید.",
+  "Vehicles": "خودروها",
+  "{n} warranty": "{n} گارانتی",
+  "{n} warranties": "{n} گارانتی",
 };
 export default fa;

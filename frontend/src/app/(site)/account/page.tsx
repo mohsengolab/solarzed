@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import VehicleCoverage, { byVehicle } from "@/components/VehicleCoverage";
+import VehicleCoverage, { byVehicle, VehicleTabs } from "@/components/VehicleCoverage";
 import InstallationPhotos from "@/components/InstallationPhotos";
 import LocationPicker, { type LatLng } from "@/components/LocationPicker";
 import {
@@ -496,8 +496,8 @@ export default function AccountPage() {
           {!user.phone && <p role="status" className={own.notice}>{t("Warranty card activation needs a verified mobile number — add one in your profile first.")} <button type="button" className={styles.linkButton} onClick={() => go("profile")}>{t("Go to profile")}</button></p>}
           {warranties.length > 0 && <div className={own.vehicles}>
             <h3>{t("Coverage by vehicle")}</h3>
-            {byVehicle(warranties).map(car => <VehicleCoverage key={car[0].ref} title={`${car[0].make} ${car[0].model} · ${car[0].plate} · VIN ${car[0].vinMasked}`}
-              items={car.map(w => ({ ...w, film: `ROLL NO ${w.filmSerial}` }))} />)}
+            <VehicleTabs cars={byVehicle(warranties)}>{car => <VehicleCoverage key={car[0].ref} title={`${car[0].make} ${car[0].model} · ${car[0].plate} · VIN ${car[0].vinMasked}`}
+              items={car.map(w => ({ ...w, film: `ROLL NO ${w.filmSerial}` }))} />}</VehicleTabs>
           </div>}
           {warranties.length > 0 && <ListToolbar view={warrantyList} placeholder={t("Search plate, vehicle, ROLL NO…")} filters={warrantyFilters} />}
           {!warranties.length ? <Empty title={t("No warranties yet")}>
