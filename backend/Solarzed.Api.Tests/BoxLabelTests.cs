@@ -112,6 +112,21 @@ public class BoxLabelTests
     }
 
     [Fact]
+    public async Task TheProductsOwnWarrantyYearsWinOverTheCardsStoredPeriod()
+    {
+        using var f = new Fixture();
+        var (label, _) = await f.Issue();   // issued while Settings said 5 years
+        var partner = await Partner(f);
+        await f.GiveTo(label.Id, Installer);
+        Assert.Equal(5, (await f.Service.Info(Serial, Installer, installer: true)).FilmYears);
+        f.Db.Products.Add(new Product { Code = "TEST", Name = "Test film", Type = WarrantyType.Tint, WarrantyYears = 7 });
+        await f.Db.SaveChangesAsync();
+        Assert.Equal(7, (await f.Service.Info(Serial, Installer, installer: true)).FilmYears);
+        await f.Service.Activate(new ActivateBoxRequest(Serial, Registration(), 30m, Customer), Installer, partner, Photos());
+        Assert.Equal(DateOnly.Parse("2033-01-14"), (await f.Db.WarrantyRegistrations.SingleAsync()).FilmEnds);
+    }
+
+    [Fact]
     public async Task CartonsAreKeyedByThePrintedRollNumber()
     {
         using var f = new Fixture();
@@ -464,7 +479,7 @@ public class BoxLabelTests
 
     const string Installer = "+989125555555";
     static byte[] Jpeg() => [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4, 5, 6, 7, 8];
-    static PhotoUpload[] Photos() => PhotoRules.Validate([("vehicle", Jpeg()), ("film", Jpeg())]);
+    static PhotoUpload[] Photos() => PhotoRules.Validate([("installed", Jpeg()), ("installed", Jpeg())]);
 
     static async Task<PortalUser> Partner(Fixture f, PartnerStatus status = PartnerStatus.Approved)
     {
@@ -628,12 +643,13 @@ public class BoxLabelTests
     [Fact]
     public void PhotosMustBeRealImagesOfKnownKinds()
     {
-        Assert.Equal(400, Assert.Throws<ActivationError>(() => PhotoRules.Validate([("vehicle", "%PDF-1.4 fake"u8.ToArray()), ("film", Jpeg())])).Status);
-        Assert.Equal(400, Assert.Throws<ActivationError>(() => PhotoRules.Validate([("vehicle", Jpeg())])).Status);            // film photo missing
-        Assert.Equal(400, Assert.Throws<ActivationError>(() => PhotoRules.Validate([("selfie", Jpeg()), ("vehicle", Jpeg()), ("film", Jpeg())])).Status);
-        Assert.Equal(400, Assert.Throws<ActivationError>(() => PhotoRules.Validate(Enumerable.Repeat(("other", Jpeg()), 5).Concat([("vehicle", Jpeg()), ("film", Jpeg())]).ToList())).Status);
+        Assert.Equal(400, Assert.Throws<ActivationError>(() => PhotoRules.Validate([("installed", "%PDF-1.4 fake"u8.ToArray()), ("installed", Jpeg())])).Status);
+        Assert.Equal(400, Assert.Throws<ActivationError>(() => PhotoRules.Validate([("installed", Jpeg())])).Status);          // fewer than 2 photos
+        Assert.Equal(400, Assert.Throws<ActivationError>(() => PhotoRules.Validate([("selfie", Jpeg()), ("installed", Jpeg()), ("installed", Jpeg())])).Status);
+        Assert.Equal(400, Assert.Throws<ActivationError>(() => PhotoRules.Validate(Enumerable.Repeat(("installed", Jpeg()), 7).ToList())).Status);
+        Assert.Equal(6, PhotoRules.Validate(Enumerable.Repeat(("installed", Jpeg()), 6).ToList()).Length);
         var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0 };
-        Assert.Equal("image/png", PhotoRules.Validate([("vehicle", png), ("film", Jpeg())])[0].ContentType);
+        Assert.Equal("image/png", PhotoRules.Validate([("installed", png), ("installed", Jpeg())])[0].ContentType);
     }
 
     [Fact]

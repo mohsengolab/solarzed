@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, FormEvent } from "react";
 import Link from "next/link";
-import { inspectBox, completeActivation, installerActivation, ActivationInfo, PortalUser, ActivationResult, PhotoSet } from "@/lib/api";
+import { inspectBox, completeActivation, installerActivation, ActivationInfo, PortalUser, ActivationResult, PhotoSet, MIN_PHOTOS } from "@/lib/api";
 import PhotoPicker, { photosComplete } from "@/components/PhotoPicker";
 import PortalSignIn from "@/components/PortalSignIn";
 import ScanButton from "@/components/ScanButton";
@@ -74,7 +74,7 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
   const customerCountry: CountryCode = phoneCountry ?? countryFromText(user?.country)?.code ?? countryOfPhone(user?.phone) ?? "IR";
   const customerMobile = toE164(customerPhone, customerCountry);
   const [country, setCountry] = useState("");
-  const [photos, setPhotos] = useState<PhotoSet>({});
+  const [photos, setPhotos] = useState<PhotoSet>([]);
 
   const open = useCallback(async (code: string) => {
     setError(""); setInfo(null);
@@ -88,7 +88,7 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
   }, [checked, initialCode, open]);
 
   function reset(keepRoll: boolean) {
-    setResult(null); setForm(initial); setAreas(info?.type === "tint" ? DEFAULT_WINDOWS : []); setUsedLength(""); setCustomerPhone(""); setPhotos({}); setError("");
+    setResult(null); setForm(initial); setAreas(info?.type === "tint" ? DEFAULT_WINDOWS : []); setUsedLength(""); setCustomerPhone(""); setPhotos([]); setError("");
     if (!keepRoll) { setInfo(null); setToken(""); setTyped(""); }
   }
 
@@ -97,7 +97,7 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
     if (!areas.length) { setError(t("Select the installed windows or protected panels.")); return; }
     if (info.type === "tint") { const problem = filmLengthProblem(areas, usedLength, info.widthCm, t); if (problem) { setError(problem); return; } }
     if (installer && !isValidMobile(customerPhone, customerCountry)) { setError(t("Enter the customer's mobile number.")); return; }
-    if (installer && !photosComplete(photos)) { setError(t("Add a photo of the vehicle with its plate and of the installed film.")); return; }
+    if (installer && !photosComplete(photos)) { setError(t("Add at least {n} photos taken after the installation.", { n: MIN_PHOTOS })); return; }
     setBusy(true); setError("");
     try {
       // Window film needs the meters used (checked above against the selected glass); for PPF they stay optional.

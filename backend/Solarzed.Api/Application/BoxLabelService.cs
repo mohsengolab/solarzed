@@ -23,8 +23,9 @@ public record PhotoUpload(string Kind, string ContentType, byte[] Data);
 /// <summary>Installation photos an approved partner must send with a warranty registration.</summary>
 public static class PhotoRules
 {
-    public static readonly string[] Kinds = ["vehicle", "film", "vin", "invoice", "other"];
-    public static readonly string[] Required = ["vehicle", "film"];
+    /// <summary>New uploads are "installed" (after-installation photos only); the older kinds stay readable on past registrations.</summary>
+    public static readonly string[] Kinds = ["installed", "vehicle", "film", "vin", "invoice", "other"];
+    public const int MinPhotos = 2;
     public const int MaxPhotos = 6;
     public const int MaxBytes = 4 * 1024 * 1024;
 
@@ -46,8 +47,7 @@ public static class PhotoRules
             var type = Sniff(data) ?? throw new ActivationError(400, "Photos must be JPEG, PNG or WebP images.");
             result.Add(new(kind, type, data));
         }
-        var missing = Required.Where(k => result.All(p => p.Kind != k)).ToArray();
-        if (missing.Length > 0) throw new ActivationError(400, "Add a photo of the vehicle (with plate) and of the installed film.");
+        if (result.Count < MinPhotos) throw new ActivationError(400, $"Add at least {MinPhotos} photos taken after the installation.");
         return result.ToArray();
     }
 }
@@ -182,9 +182,11 @@ public class BoxLabelService(AppDbContext db, IDataProtectionProvider protection
                 throw new ActivationError(409, $"These ROLL NOs belong to other rolls: {string.Join(", ", claimed.Take(10))}");
             var factory = RollService.SupplierCode(roll.Supplier) ?? throw new ActivationError(400, $"Supplier code must be exactly 3 English letters.{which}");
             if (roll.LengthM is not > 0) throw new ActivationError(400, $"Set the roll length before issuing labels.{which}");
-            int? film = roll.Type == WarrantyType.Tint ? setting.TintFilmYears : setting.PpfFilmYears;
+            // The product's own warranty (catalog) wins; Settings is the fallback for products without one.
+            var productYears = await db.Products.AsNoTracking().Where(p => p.Code == roll.ModelCode).Select(p => p.WarrantyYears).FirstOrDefaultAsync();
+            int? film = productYears ?? (roll.Type == WarrantyType.Tint ? setting.TintFilmYears : setting.PpfFilmYears);
             int? install = null;   // one warranty only: no installation warranty
-            if (film is not (3 or 5 or 7 or 10) || install is not (null or 1 or 2 or 3))
+            if (productYears == null && film is not (3 or 5 or 7 or 10) || install is not (null or 1 or 2 or 3))
                 throw new ActivationError(400, "Set the approved film and installation periods in Settings before issuing labels.");
             foreach (var serial in serials)
             {
@@ -249,6 +251,14 @@ public class BoxLabelService(AppDbContext db, IDataProtectionProvider protection
     static decimal? Remaining(BoxLabel label, Roll? roll) => label.RemainingLengthM
         ?? (label.ActivatedAt == null && roll?.LengthM is > 0 ? roll.LengthM : null);
 
+    /// <summary>
+    /// The film warranty in years: the product's own warranty from the catalog when set (e.g. UV-PRO15 = 7 years),
+    /// otherwise the period frozen on the card when it was issued from Settings.
+    /// </summary>
+    async Task<int> FilmYears(BoxLabel label) =>
+        await db.Products.AsNoTracking().Where(p => p.Code == label.Product).Select(p => p.WarrantyYears).FirstOrDefaultAsync()
+        ?? label.FilmYears;
+
     public async Task<ActivationInfo> Info(string token, string? phone = null, bool installer = false)
     {
         var label = await FromSerial(token, installer);
@@ -265,7 +275,7 @@ public class BoxLabelService(AppDbContext db, IDataProtectionProvider protection
         var canRegister = started ? holds : !installer || holds;
         // The Serial Number is what the installer sees; the warranty number stays hidden until registration.
         return new(label.RollId ?? label.Id, label.Product, label.Type.ToString().ToLowerInvariant(), started,
-            label.FilmYears, label.InstallYears, sms.Configured, released, null, null,
+            await FilmYears(label), label.InstallYears, sms.Configured, released, null, null,
             canRegister, !started || canRegister ? remaining : null, roll?.WidthCm);
     }
 
@@ -377,7 +387,7 @@ public class BoxLabelService(AppDbContext db, IDataProtectionProvider protection
             registration.ReviewedAt = DateTime.UtcNow;
             registration.ReviewNote = "Customer activation by a signed-in, SMS-verified mobile with the warranty card from the box.";
         }
-        registration.FilmEnds = WarrantyService.AddYears(registration.Installed, label.FilmYears);
+        registration.FilmEnds = WarrantyService.AddYears(registration.Installed, await FilmYears(label));
         // One warranty only (user, 2026-11-28): the film warranty. No separate installation warranty is given.
         registration.InstallEnds = null;
         registration.FlagsJson = JsonSerializer.Serialize(await RollFlags(registration, label, roll, remaining, req.UsedLengthM));

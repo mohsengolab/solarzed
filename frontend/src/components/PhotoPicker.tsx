@@ -1,52 +1,58 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { compressPhoto, PHOTO_KINDS, PhotoKind, PhotoSet } from "@/lib/api";
+import { compressPhoto, MAX_PHOTOS, MIN_PHOTOS, PhotoSet } from "@/lib/api";
 import { useT } from "@/lib/i18n/client";
 import styles from "./PhotoPicker.module.css";
 
 /**
- * One slot per installation photo. On a phone the slot opens the rear camera; each picture is shrunk before upload.
- * The vehicle (with plate) and installed-film photos are required.
+ * After-installation photos only: two slots to start with (both required) and "Add another photo" up to the limit.
+ * On a phone a slot opens the rear camera; each picture is shrunk before upload.
  */
 export default function PhotoPicker({ value, onChange, disabled }: { value: PhotoSet; onChange: (next: PhotoSet) => void; disabled?: boolean }) {
   const t = useT();
-  const [busy, setBusy] = useState<PhotoKind | null>(null);
+  const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState("");
+  // Empty slots shown beyond the filled ones; "Add another photo" adds one.
+  const [extra, setExtra] = useState(0);
+  const slots = Math.min(MAX_PHOTOS, Math.max(MIN_PHOTOS, value.length + extra));
 
   // Object URLs follow the chosen blobs and are released when replaced.
-  const previews = useMemo(() => {
-    const next: Partial<Record<PhotoKind, string>> = {};
-    for (const [kind, blob] of Object.entries(value)) if (blob) next[kind as PhotoKind] = URL.createObjectURL(blob);
-    return next;
-  }, [value]);
-  useEffect(() => () => Object.values(previews).forEach(url => url && URL.revokeObjectURL(url)), [previews]);
+  const previews = useMemo(() => value.map(blob => URL.createObjectURL(blob)), [value]);
+  useEffect(() => () => previews.forEach(url => URL.revokeObjectURL(url)), [previews]);
 
-  async function pick(kind: PhotoKind, file: File | undefined) {
+  async function pick(index: number, file: File | undefined) {
     if (!file) return;
-    setError(""); setBusy(kind);
-    try { onChange({ ...value, [kind]: await compressPhoto(file) }); }
+    setError(""); setBusy(index);
+    try {
+      const blob = await compressPhoto(file);
+      const next = [...value];
+      if (index < next.length) next[index] = blob; else { next.push(blob); setExtra(e => Math.max(0, e - 1)); }
+      onChange(next);
+    }
     catch (ex) { setError(ex instanceof Error ? t(ex.message) : t("Could not read this photo.")); }
     finally { setBusy(null); }
   }
 
   return <fieldset className={styles.box}>
-    <legend>{t("Installation photos")} <small>{t("(vehicle with plate and installed film are required)")}</small></legend>
+    <legend>{t("Photos after installation")} <small>{t("(at least {n} photos)", { n: MIN_PHOTOS })}</small></legend>
     {error && <p role="alert" className={styles.error}>{error}</p>}
     <div className={styles.grid}>
-      {PHOTO_KINDS.map(({ kind, labelEn, required }) => { const label = t(labelEn); return <div key={kind} className={styles.slot} data-filled={previews[kind] ? "" : undefined}>
+      {Array.from({ length: slots }, (_, i) => { const label = t("Photo {n}", { n: i + 1 }); const filled = i < value.length; return <div key={i} className={styles.slot} data-filled={filled ? "" : undefined}>
         <label>
           {/* eslint-disable-next-line @next/next/no-img-element -- local blob preview, not a remote image */}
-          {previews[kind] ? <img src={previews[kind]} alt={label} /> : <span className={styles.plus} aria-hidden>{busy === kind ? "…" : "+"}</span>}
-          <span className={styles.caption}>{label}{required && <b> *</b>}</span>
+          {filled ? <img src={previews[i]} alt={label} /> : <span className={styles.plus} aria-hidden>{busy === i ? "…" : "+"}</span>}
+          <span className={styles.caption}>{label}{i < MIN_PHOTOS && <b> *</b>}</span>
           <input type="file" accept="image/*" capture="environment" disabled={disabled || busy !== null}
-            aria-label={label} data-kind={kind} onChange={event => { void pick(kind, event.target.files?.[0]); event.target.value = ""; }} />
+            aria-label={label} onChange={event => { void pick(i, event.target.files?.[0]); event.target.value = ""; }} />
         </label>
-        {previews[kind] && !disabled && <button type="button" className={styles.remove} aria-label={t("Remove {name}", { name: label })}
-          onClick={() => { const next = { ...value }; delete next[kind]; onChange(next); }}>×</button>}
+        {filled && !disabled && <button type="button" className={styles.remove} aria-label={t("Remove {name}", { name: label })}
+          onClick={() => onChange(value.filter((_, j) => j !== i))}>×</button>}
       </div>; })}
     </div>
+    {slots < MAX_PHOTOS && <button type="button" className={styles.more} disabled={disabled}
+      onClick={() => setExtra(e => e + 1)}>+ {t("Add another photo")}</button>}
   </fieldset>;
 }
 
-export const photosComplete = (photos: PhotoSet) => PHOTO_KINDS.every(p => !p.required || photos[p.kind]);
+export const photosComplete = (photos: PhotoSet) => photos.length >= MIN_PHOTOS;

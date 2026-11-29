@@ -660,19 +660,24 @@ async function apiUpload<T>(path: string, form: FormData): Promise<T> {
   return res.json();
 }
 
-export type PhotoKind = "vehicle" | "film" | "vin" | "invoice" | "other";
+export type PhotoKind = "installed" | "vehicle" | "film" | "vin" | "invoice" | "other";
 // label = Persian (admin/counter), labelEn = the public site, which is in English.
-export const PHOTO_KINDS: { kind: PhotoKind; label: string; labelEn: string; required: boolean }[] = [
-  { kind: "vehicle", label: "خودرو با پلاک", labelEn: "Vehicle with plate", required: true },
-  { kind: "film", label: "فیلم نصب‌شده", labelEn: "Installed film", required: true },
-  { kind: "vin", label: "شماره شاسی (VIN)", labelEn: "VIN", required: false },
-  { kind: "invoice", label: "فاکتور", labelEn: "Invoice", required: false },
-  { kind: "other", label: "عکس دیگر", labelEn: "Other", required: false },
+// New uploads are all "installed" (after-installation photos); the other kinds label older registrations.
+export const PHOTO_KINDS: { kind: PhotoKind; label: string; labelEn: string }[] = [
+  { kind: "installed", label: "عکس بعد از نصب", labelEn: "After installation" },
+  { kind: "vehicle", label: "خودرو با پلاک", labelEn: "Vehicle with plate" },
+  { kind: "film", label: "فیلم نصب‌شده", labelEn: "Installed film" },
+  { kind: "vin", label: "شماره شاسی (VIN)", labelEn: "VIN" },
+  { kind: "invoice", label: "فاکتور", labelEn: "Invoice" },
+  { kind: "other", label: "عکس دیگر", labelEn: "Other" },
 ];
-export type PhotoSet = Partial<Record<PhotoKind, Blob>>;
+/** After-installation photos: at least MIN_PHOTOS, at most MAX_PHOTOS (the server checks the same). */
+export const MIN_PHOTOS = 2;
+export const MAX_PHOTOS = 6;
+export type PhotoSet = Blob[];
 function photoForm(photos: PhotoSet) {
   const form = new FormData();
-  for (const [kind, blob] of Object.entries(photos)) if (blob) form.append(kind, blob, `${kind}.jpg`);
+  photos.forEach((blob, i) => form.append("installed", blob, `installed-${i + 1}.jpg`));
   return form;
 }
 

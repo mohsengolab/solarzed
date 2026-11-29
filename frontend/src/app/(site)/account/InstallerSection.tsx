@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { installerResendPhotos, InstallerWarranty, PhotoSet, PortalUser } from "@/lib/api";
+import { installerResendPhotos, InstallerWarranty, MIN_PHOTOS, PhotoSet, PortalUser } from "@/lib/api";
 import PhotoPicker, { photosComplete } from "@/components/PhotoPicker";
 import VehicleCoverage from "@/components/VehicleCoverage";
 import InstallationPhotos from "@/components/InstallationPhotos";
@@ -54,16 +54,16 @@ export default function InstallerSection({ user, view, rows = [], reload, onRegi
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [fixing, setFixing] = useState<string | null>(null);
-  const [photos, setPhotos] = useState<PhotoSet>({});
+  const [photos, setPhotos] = useState<PhotoSet>([]);
   const cars = useMemo(() => toCars(rows), [rows]);
   const list = useListView(cars, text, statusOf);
   const [open, setOpen] = useState<string | null>(null);
 
 
   async function resend(reference: string) {
-    if (!photosComplete(photos)) { setMsg(t("Add a photo of the vehicle with its plate and of the installed film.")); return; }
+    if (!photosComplete(photos)) { setMsg(t("Add at least {n} photos taken after the installation.", { n: MIN_PHOTOS })); return; }
     setBusy(true); setMsg("");
-    try { await installerResendPhotos(reference, photos); setFixing(null); setPhotos({}); setMsg(t("New photos sent to the counter.")); await reload?.(); }
+    try { await installerResendPhotos(reference, photos); setFixing(null); setPhotos([]); setMsg(t("New photos sent to the counter.")); await reload?.(); }
     catch (ex) { setMsg(ex instanceof Error ? t(ex.message) : t("Could not send the photos.")); }
     finally { setBusy(false); }
   }
@@ -120,7 +120,7 @@ export default function InstallerSection({ user, view, rows = [], reload, onRegi
                   </dl>
                   {r.photos > 0 && <InstallationPhotos reference={w.ref} />}
                   {w.status === "rejected" && w.statusNote && <small className={own.reason}>{t("Reason: {note}", { note: w.statusNote })}</small>}
-                  {w.status !== "active" && <button type="button" className={own.ghost} onClick={() => { setFixing(fixing === w.ref ? null : w.ref); setPhotos({}); }}>
+                  {w.status !== "active" && <button type="button" className={own.ghost} onClick={() => { setFixing(fixing === w.ref ? null : w.ref); setPhotos([]); }}>
                     {fixing === w.ref ? t("Cancel") : t("New photos")}
                   </button>}
                   {fixing === w.ref && <div className={own.form}>
