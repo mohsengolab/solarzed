@@ -555,8 +555,10 @@ public class BoxLabelTests
         var request = new ActivateBoxRequest(Serial, Registration(), 20m, Customer, "Iran");
         await Error(403, () => f.Service.Activate(request with { CustomerPhone = null }, Customer));   // customers cannot self-register by serial
 
-        await f.Service.Activate(request, Installer, partner, Photos());
+        await Error(400, () => f.Service.Activate(request with { CustomerEmail = "not-an-email" }, Installer, partner, Photos()));
+        await f.Service.Activate(request with { CustomerEmail = " Buyer@Example.com " }, Installer, partner, Photos());
         var w = await f.Db.WarrantyRegistrations.SingleAsync();
+        Assert.Equal("buyer@example.com", w.Email);                      // the optional customer email, canonical
         Assert.Equal(label.CardCode, w.Code);                            // the card's warranty number becomes the warranty code
         Assert.NotNull(w.CardKey);
 
@@ -583,6 +585,8 @@ public class BoxLabelTests
         // Any one of VIN, mobile or the owner's account email finds the cards on its own.
         Assert.Contains(masked, System.Text.Json.JsonSerializer.Serialize(Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await api.Owner(null, null, q: "JTDBE32K123456789")).Value));
         Assert.Contains(masked, System.Text.Json.JsonSerializer.Serialize(Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await api.Owner(null, null, q: "+98 912 111 1111")).Value));
+        // The email the installer typed finds it too, with no account behind it.
+        Assert.Contains(masked, System.Text.Json.JsonSerializer.Serialize(Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await api.Owner(null, null, q: "BUYER@example.com")).Value));
         f.Db.PortalUsers.Add(new PortalUser { Phone = Customer, Email = "owner@example.com" });
         await f.Db.SaveChangesAsync();
         Assert.Contains(masked, System.Text.Json.JsonSerializer.Serialize(Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await api.Owner(null, null, q: "Owner@Example.com")).Value));

@@ -17,7 +17,7 @@ public record LabelSerialView(string Id, string? RollId, string Product, string 
 public record ActivationInfo(string Id, string Product, string Type, bool Activated, int FilmYears, int? InstallYears, bool SmsAvailable, bool Released,
     string? FactoryCode, string? WarrantyCode, bool CanRegister, decimal? RemainingLengthM, decimal? WidthCm = null);
 public record ActivateBoxRequest(string Token, RegisterRequest Registration, decimal? UsedLengthM = null,
-    string? CustomerPhone = null, string? Country = null);
+    string? CustomerPhone = null, string? Country = null, string? CustomerEmail = null);
 public record PhotoUpload(string Kind, string ContentType, byte[] Data);
 
 /// <summary>Installation photos an approved partner must send with a warranty registration.</summary>
@@ -377,6 +377,8 @@ public class BoxLabelService(AppDbContext db, IDataProtectionProvider protection
         {
             registration.Status = WarrantyStatus.Pending;
             registration.InstallerPhone = phone;
+            // Optional: checked for shape only; it lets the owner find the warranty by email on the inquiry page.
+            registration.Email = string.IsNullOrWhiteSpace(req.CustomerEmail) ? null : PortalService.CanonicalEmail(req.CustomerEmail);
             var country = (req.Country ?? "").Trim();
             registration.Country = country.Length > 0 ? country[..Math.Min(country.Length, 100)] : partner.Country;
             registration.ReviewNote = "Registered by an approved installer; awaiting counter review of the installation photos.";

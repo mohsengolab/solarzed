@@ -331,6 +331,7 @@ const fa: Record<string, string> = {
   "Customer full name": "نام و نام خانوادگی مشتری",
   "Film used (m)": "فیلم مصرف‌شده (متر)",
   "Invoice number (optional)": "شماره فاکتور (اختیاری)",
+  "Customer email (optional)": "ایمیل مشتری (اختیاری)",
   "Enter the film used in meters.": "متراژ فیلم مصرف‌شده را به متر وارد کنید.",
   "You cannot register {n} windows with {m} m of film.": "با {m} متر فیلم نمی‌توانید {n} شیشه را گارانتی کنید.",
   "This roll is {w} cm wide. You cannot register the windshield: it needs film at least {min} cm wide.": "عرض این رول {w} سانتی‌متر است. شیشه جلو را نمی‌توانید گارانتی کنید: حداقل عرض فیلم برای شیشه جلو {min} سانتی‌متر است.",

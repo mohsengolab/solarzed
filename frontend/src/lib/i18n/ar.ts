@@ -331,6 +331,7 @@ const ar: Record<string, string> = {
   "Customer full name": "الاسم الكامل للعميل",
   "Film used (m)": "الفيلم المستخدم (م)",
   "Invoice number (optional)": "رقم الفاتورة (اختياري)",
+  "Customer email (optional)": "البريد الإلكتروني للعميل (اختياري)",
   "Enter the film used in meters.": "أدخل طول الفيلم المستخدم بالمتر.",
   "You cannot register {n} windows with {m} m of film.": "لا يمكنك تسجيل {n} نوافذ بـ {m} م من الفيلم.",
   "This roll is {w} cm wide. You cannot register the windshield: it needs film at least {min} cm wide.": "عرض هذه اللفة {w} سم. لا يمكنك تسجيل الزجاج الأمامي: يحتاج إلى فيلم بعرض {min} سم على الأقل.",

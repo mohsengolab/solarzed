@@ -56,6 +56,10 @@ public class WarrantyRegistration
     [MaxLength(30)]
     public string? InstallerPhone { get; set; }
 
+    // Customer email the installer may add (optional, unverified); the owner inquiry also finds the warranty by it.
+    [MaxLength(254)]
+    public string? Email { get; set; }
+
     // Country where the vehicle was fitted.
     [MaxLength(100)]
     public string? Country { get; set; }

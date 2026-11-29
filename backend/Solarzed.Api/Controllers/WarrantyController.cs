@@ -138,12 +138,11 @@ public class WarrantyController(AppDbContext db, WarrantyCards? warrantyCards = 
             string address;
             try { address = PortalService.CanonicalEmail(email); }
             catch (ActivationError ex) { return BadRequest(new { error = ex.Message }); }
-            // Warranties are registered to a mobile; an email finds them through the account that holds both.
+            // An email finds the warranties the installer registered with it, and those of the account that holds it.
             var phones = await db.PortalUsers.AsNoTracking().Where(u => u.Email == address && u.Phone != null)
                 .Select(u => u.Phone!).ToListAsync();
             var variants = phones.SelectMany(PortalService.PhoneVariants).Distinct().ToList();
-            if (variants.Count == 0) return Ok(new { cards = Array.Empty<WarrantyCardView>() });
-            query = query.Where(w => variants.Contains(w.Phone));
+            query = query.Where(w => w.Email == address || variants.Contains(w.Phone));
             any = true;
         }
         if (!any) return BadRequest(new { error = "Enter a VIN, mobile number or email." });

@@ -968,6 +968,10 @@ namespace Solarzed.Api.Migrations
                     b.Property<DateOnly?>("FilmEnds")
                         .HasColumnType("date");
 
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
                     b.Property<string>("FilmSerial")
                         .IsRequired()
                         .HasMaxLength(40)

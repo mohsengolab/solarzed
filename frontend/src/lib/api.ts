@@ -683,9 +683,9 @@ function photoForm(photos: PhotoSet) {
 
 /** An approved installer registers the installation for the customer's mobile, with photos; it waits for the counter. */
 export function installerActivation(token: string, registration: Record<string, unknown>, usedLengthM: number | null,
-  customerPhone: string, country: string, photos: PhotoSet) {
+  customerPhone: string, country: string, photos: PhotoSet, customerEmail = "") {
   const form = photoForm(photos);
-  form.append("data", JSON.stringify({ token, registration, usedLengthM, customerPhone, country }));
+  form.append("data", JSON.stringify({ token, registration, usedLengthM, customerPhone, country, customerEmail: customerEmail || null }));
   return apiUpload<ActivationResult>("/api/activation/installer", form);
 }
 export function installerResendPhotos(ref: string, photos: PhotoSet) {

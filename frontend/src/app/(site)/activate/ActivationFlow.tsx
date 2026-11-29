@@ -69,6 +69,7 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
   // Approved installer partners register for the customer's mobile, with photos; the counter then reviews them.
   const installer = user?.partner === "approved";
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
   const [phoneCountry, setPhoneCountry] = useState<CountryCode | null>(null);
   // The customer usually lives where the installer works: start from the installer's own country.
   const customerCountry: CountryCode = phoneCountry ?? countryFromText(user?.country)?.code ?? countryOfPhone(user?.phone) ?? "IR";
@@ -88,7 +89,7 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
   }, [checked, initialCode, open]);
 
   function reset(keepRoll: boolean) {
-    setResult(null); setForm(initial); setAreas(info?.type === "tint" ? DEFAULT_WINDOWS : []); setUsedLength(""); setCustomerPhone(""); setPhotos([]); setError("");
+    setResult(null); setForm(initial); setAreas(info?.type === "tint" ? DEFAULT_WINDOWS : []); setUsedLength(""); setCustomerPhone(""); setCustomerEmail(""); setPhotos([]); setError("");
     if (!keepRoll) { setInfo(null); setToken(""); setTyped(""); }
   }
 
@@ -97,6 +98,7 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
     if (!areas.length) { setError(t("Select the installed windows or protected panels.")); return; }
     if (info.type === "tint") { const problem = filmLengthProblem(areas, usedLength, info.widthCm, t); if (problem) { setError(problem); return; } }
     if (installer && !isValidMobile(customerPhone, customerCountry)) { setError(t("Enter the customer's mobile number.")); return; }
+    if (installer && customerEmail.trim() && !/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,63}$/.test(customerEmail.trim())) { setError(t("Enter a valid email address.")); return; }
     if (installer && !photosComplete(photos)) { setError(t("Add at least {n} photos taken after the installation.", { n: MIN_PHOTOS })); return; }
     setBusy(true); setError("");
     try {
@@ -105,7 +107,7 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
       const registration = { ...form, installer: installer ? (user.shopName ?? "") : form.installer, phone: installer ? customerMobile : user.phone, type: info.type, filmSerial: info.id, windows: info.type === "tint" ? areas : undefined,
         panels: info.type === "ppf" ? areas : undefined };
       const completed = installer
-        ? await installerActivation(token, registration, used, customerMobile, country || user.country || "", photos)
+        ? await installerActivation(token, registration, used, customerMobile, country || user.country || "", photos, customerEmail.trim())
         : await completeActivation(token, registration, used);
       setResult(completed);
       setInfo({ ...info, activated: true, canRegister: true, remainingLengthM: completed.remainingLengthM });
@@ -173,7 +175,8 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
           <label>{t("Country of installation")}<input maxLength={100} placeholder={user.country ?? t("Iran")} value={country} onChange={event => setCountry(event.target.value)} /></label>
         </div>}
         {installer && <p />}
-        <div className={styles.grid}>{fields.filter(([key]) => !(installer && key === "installer")).map(([key, label, max]) => <label key={key}>{installer && key === "owner" ? t("Customer full name") : key === "invoiceNumber" ? t("Invoice number (optional)") : t(label)}<input required={key !== "invoiceNumber"} maxLength={max} value={form[key]} type={key === "installed" ? "date" : "text"} autoComplete={key === "owner" ? "name" : "off"} onChange={event => setForm(value => ({ ...value, [key]: event.target.value }))} /></label>)}</div>
+        <div className={styles.grid}>{fields.filter(([key]) => !(installer && key === "installer")).map(([key, label, max]) => <label key={key}>{installer && key === "owner" ? t("Customer full name") : key === "invoiceNumber" ? t("Invoice number (optional)") : t(label)}<input required={key !== "invoiceNumber"} maxLength={max} value={form[key]} type={key === "installed" ? "date" : "text"} autoComplete={key === "owner" ? "name" : "off"} onChange={event => setForm(value => ({ ...value, [key]: event.target.value }))} /></label>)}
+          {installer && <label>{t("Customer email (optional)")}<input type="email" dir="ltr" maxLength={254} autoComplete="off" spellCheck={false} value={customerEmail} onChange={event => setCustomerEmail(event.target.value)} /></label>}</div>
         <label className={styles.meters}>{info.type === "tint" ? t("Film used (m)") : t("Film used (m, optional)")}<input required={info.type === "tint"} type="number" inputMode="decimal" min={0.01} step="0.01" value={usedLength} onChange={event => setUsedLength(event.target.value)} /></label>
         <fieldset><legend>{info.type === "tint" ? t("Installed windows") : t("Protected panels")}</legend>{info.type === "tint" ? <CarWindows value={areas} onChange={next => { setAreas(next); setError(""); }} rollWidthCm={info.widthCm} /> : <div className={styles.areas}>{panels.map(area => <label key={area}><input type="checkbox" checked={areas.includes(area)} onChange={event => setAreas(current => event.target.checked ? [...current, area] : current.filter(item => item !== area))} />{t(PANEL_LABELS[area] ?? area.replaceAll("-", " "))}</label>)}</div>}</fieldset>
         {installer && <PhotoPicker value={photos} onChange={setPhotos} disabled={busy} />}
