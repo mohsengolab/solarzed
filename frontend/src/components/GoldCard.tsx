@@ -12,11 +12,12 @@ export default function GoldCard({ card }: { card: WarrantyCard }) {
   const t = useT();
   const kind = card.type === "ppf" ? t("Paint Protection Film Warranty") : t("Window Film Warranty");
   return <article className={css.card} data-status={card.status} aria-label={kind}>
+    <div className={css.pattern} aria-hidden="true" />
     <div className={css.shine} aria-hidden="true" />
     <header className={css.head}>
       <span className={css.brand}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/assets/solarzed-logo.svg" alt="SOLARZED" width={150} height={18} />
+        <img src="/assets/solarzed-original.png" alt="SOLARZED" width={160} height={32} />
       </span>
       <span className={css.badge}>{t(STATUS[card.status])}</span>
     </header>

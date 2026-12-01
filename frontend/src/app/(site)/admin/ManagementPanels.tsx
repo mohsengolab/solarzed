@@ -32,11 +32,8 @@ export function ProductsPanel() {
   async function save(e: FormEvent) {
     e.preventDefault(); setBusy(true); setMsg("");
     try {
-      // Only the name is editable on an existing product: type, series, description and the
-      // technical specs are fixed at creation. To change them, delete and create again.
-      // The code is the numeric item code, e.g. 1015.
-      await managementFetch<Product>(editing ? `products/${encodeURIComponent(form.code)}` : "products",
-        editing ? { code: form.code, name: form.name } : form, editing ? "PUT" : "POST");
+      // Everything but the model (the numeric code, e.g. 1015) is editable; the model identifies the product.
+      await managementFetch<Product>(editing ? `products/${encodeURIComponent(form.code)}` : "products", form, editing ? "PUT" : "POST");
       list.reload(); setForm(empty); setEditing(false); setMsg("محصول ذخیره شد.");
     } catch (e) { setMsg(message(e)); } finally { setBusy(false); }
   }
@@ -50,41 +47,39 @@ export function ProductsPanel() {
   const sortProps = { sort: list.sort, onSort: list.toggleSort };
   return <section>
     <header className={s.panelHead}><div><span className={s.eyebrow}>کاتالوگ محصولات</span><h1>محصولات</h1></div></header>
-    <p className={s.empty}>محصولات فعال به‌صورت خودکار و بر اساس نوع و سری در وب‌سایت نمایش داده می‌شوند. پس از تعریف، فقط نام محصول قابل ویرایش است؛ برای تغییر نوع، سری یا مشخصات فنی، محصول را حذف و دوباره بسازید (حذف وقتی ممکن است که رولی در موجودی نداشته باشد).</p>
+    <p className={s.empty}>هر محصول با «مدل» شناخته می‌شود و مدل تکراری ساخته نمی‌شود؛ رول‌ها زیر مدل قرار می‌گیرند. برند می‌تواند برای چند مدل یکسان باشد. محصولات فعال به‌صورت خودکار و بر اساس نوع و سری در وب‌سایت نمایش داده می‌شوند. همه فیلدها جز مدل قابل ویرایش‌اند (نوع، وقتی رولی از این مدل در موجودی باشد، تغییر نمی‌کند).</p>
     {canEdit && <form className={`${s.card} ${s.adminForm}`} onSubmit={save}>
       <h2>{editing ? "ویرایش محصول" : "تعریف محصول"}</h2>
       <div className={s.row2}>
-        <label>کد محصول (فقط عدد)<input required maxLength={editing ? 24 : 12} pattern={editing ? undefined : "[0-9]+"} inputMode="numeric" disabled={editing} value={form.code} placeholder="مثلاً 1015" onChange={e => setForm({ ...form, code: e.target.value.replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\D+/g, "") })} dir="ltr" /></label>
-        <label>نام محصول<input required maxLength={120} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
-        <label>نوع محصول<select value={form.type} disabled={editing} onChange={e => setForm({ ...form, type: e.target.value })}><option value="tint">فیلم شیشه</option><option value="ppf">فیلم محافظ رنگ (شامل Color PPF)</option></select></label>
-        <label>سری<input maxLength={80} disabled={editing} list="series-options" value={form.series} onChange={e => setForm({ ...form, series: e.target.value })} /></label>
+        <label>مدل (فقط عدد)<input required maxLength={editing ? 24 : 12} pattern={editing ? undefined : "[0-9]+"} inputMode="numeric" disabled={editing} value={form.code} placeholder="مثلاً 1015" onChange={e => setForm({ ...form, code: e.target.value.replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\D+/g, "") })} dir="ltr" /></label>
+        <label>برند<input required maxLength={120} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
+        <label>نوع محصول<select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}><option value="tint">فیلم شیشه</option><option value="ppf">فیلم محافظ رنگ (شامل Color PPF)</option></select></label>
+        <label>سری<input maxLength={80} list="series-options" value={form.series} onChange={e => setForm({ ...form, series: e.target.value })} /></label>
       </div>
       <datalist id="series-options">{seriesList.map(x => <option key={x} value={x} />)}</datalist>
-      <label>توضیحات<textarea maxLength={2000} disabled={editing} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
+      <label>توضیحات<textarea maxLength={2000} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
       <h3 style={{ marginTop: 8, fontWeight: 600 }}>مشخصات فنی</h3>
       <div className={s.row2} style={{ marginTop: 8 }}>
-        <label>ضخامت (Mil)<input type="number" step="0.1" min="0" max="20" disabled={editing} placeholder="مثلاً ۲" value={form.thicknessMil ?? ""} onChange={e => setForm({ ...form, thicknessMil: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
-        <label>VLT%<input type="number" min="0" max="100" disabled={editing} placeholder="درصد عبور نور مرئی" value={form.vlt ?? ""} onChange={e => setForm({ ...form, vlt: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
-        <label>IRR% (950nm)<input type="number" min="0" max="100" disabled={editing} placeholder="درصد رد مادون قرمز" value={form.irr ?? ""} onChange={e => setForm({ ...form, irr: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
-        <label>UV%<input type="number" min="0" max="100" disabled={editing} placeholder="درصد رد UV" value={form.uv ?? ""} onChange={e => setForm({ ...form, uv: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
-        <label>TSER%<input type="number" min="0" max="100" disabled={editing} placeholder="رد کل انرژی خورشیدی" value={form.tser ?? ""} onChange={e => setForm({ ...form, tser: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
-        <label>گارانتی (سال)<input type="number" min="1" max="30" disabled={editing} placeholder="مثلاً ۷" value={form.warrantyYears ?? ""} onChange={e => setForm({ ...form, warrantyYears: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
+        <label>ضخامت (Mil)<input type="number" step="0.1" min="0" max="20" placeholder="مثلاً ۲" value={form.thicknessMil ?? ""} onChange={e => setForm({ ...form, thicknessMil: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
+        <label>VLT%<input type="number" min="0" max="100" placeholder="درصد عبور نور مرئی" value={form.vlt ?? ""} onChange={e => setForm({ ...form, vlt: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
+        <label>IRR% (950nm)<input type="number" min="0" max="100" placeholder="درصد رد مادون قرمز" value={form.irr ?? ""} onChange={e => setForm({ ...form, irr: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
+        <label>UV%<input type="number" min="0" max="100" placeholder="درصد رد UV" value={form.uv ?? ""} onChange={e => setForm({ ...form, uv: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
+        <label>TSER%<input type="number" min="0" max="100" placeholder="رد کل انرژی خورشیدی" value={form.tser ?? ""} onChange={e => setForm({ ...form, tser: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
+        <label>گارانتی (سال)<input type="number" min="1" max="30" placeholder="مثلاً ۷" value={form.warrantyYears ?? ""} onChange={e => setForm({ ...form, warrantyYears: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
       </div>
-      {editing
-        ? <p className={s.empty}>در حالت ویرایش فقط نام ذخیره می‌شود. برای تغییر بقیه مشخصات، محصول را حذف و دوباره بسازید.</p>
-        : <label>وضعیت عرضه<select value={String(form.archived)} onChange={e => setForm({ ...form, archived: e.target.value === "true" })}><option value="false">فعال</option><option value="true">بایگانی — برای موجودی جدید در دسترس نیست</option></select></label>}
+      {<label>وضعیت عرضه<select value={String(form.archived)} onChange={e => setForm({ ...form, archived: e.target.value === "true" })}><option value="false">فعال</option><option value="true">بایگانی — برای موجودی جدید در دسترس نیست</option></select></label>}
       <div className={s.filters}><button className={s.btnPrimary} disabled={busy}>{busy ? "در حال ذخیره…" : "ذخیره محصول"}</button>{editing && <button type="button" className={s.ghost} onClick={() => { setEditing(false); setForm(empty); }}>لغو ویرایش</button>}</div>
       {msg && <p role="status">{msg}</p>}
     </form>}
     <FilterBar active={countActive(f)} onClear={() => setF(P_EMPTY)}>
-      <label className={s.wide}>جستجوی محصول<input type="search" placeholder="کد، نام، سری یا توضیحات" value={f.q} onChange={set("q")} /></label>
+      <label className={s.wide}>جستجوی محصول<input type="search" placeholder="مدل، برند، سری یا توضیحات" value={f.q} onChange={set("q")} /></label>
       <label>نوع<select value={f.type} onChange={set("type")}><option value="">همه انواع</option><option value="tint">فیلم شیشه</option><option value="ppf">PPF</option></select></label>
       <label>فیلتر سری<select value={f.series} onChange={set("series")}><option value="">همه سری‌ها</option>{seriesList.map(x => <option key={x} value={x}>{x}</option>)}</select></label>
       <label>نمایش<select value={f.availability} onChange={set("availability")}><option value="">فعال و بایگانی</option><option value="active">فقط فعال</option><option value="archived">فقط بایگانی</option></select></label>
     </FilterBar>
     {list.error && <p role="alert" className={s.errorText}>{list.error}</p>}
     <div className={s.card}><table className={`${s.table} ${list.loading ? s.tableBusy : ""}`}><thead><tr>
-      <SortTh column="code" label="کد" {...sortProps} /><SortTh column="name" label="نام" {...sortProps} /><SortTh column="type" label="نوع" {...sortProps} />
+      <SortTh column="code" label="مدل" {...sortProps} /><SortTh column="name" label="برند" {...sortProps} /><SortTh column="type" label="نوع" {...sortProps} />
       <SortTh column="series" label="سری" {...sortProps} /><th>VLT%</th><th>IRR%</th><th>TSER%</th><th>گارانتی</th><th>وضعیت</th><SortTh column="updatedAt" label="به‌روزرسانی" {...sortProps} />{canEdit && <th>عملیات</th>}</tr></thead><tbody>
       {list.items.map(p => <tr key={p.code}><td><code dir="ltr">{p.code}</code></td><td>{p.name}</td><td>{p.type}</td><td>{p.series}</td>
         <td dir="ltr">{p.vlt != null ? p.vlt : "—"}</td><td dir="ltr">{p.irr != null ? p.irr : "—"}</td>

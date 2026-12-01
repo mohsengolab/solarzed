@@ -1,5 +1,13 @@
 import type { FilmSpecs } from "@/lib/api";
 
+/** Full Latin names of the film terms, shown as-is in every language. */
+export const SPEC_NAMES = {
+  vlt: "VLT (Visible Light Transmission)",
+  uvr: "UVR (UltraViolet Rejection)",
+  irr: "IRR (Infrared Rejection)",
+  tser: "TSER (Total Solar Energy Rejected)",
+} as const;
+
 /** "VLT 15% · IRR 90% · UVR 99% · 1.5 mil", or nothing when the product has no datasheet values. */
 export function specParts(s?: FilmSpecs | null): string[] {
   if (!s) return [];

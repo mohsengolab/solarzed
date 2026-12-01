@@ -39,8 +39,8 @@
   min-height: 100vh;
   padding: 140px 0 90px;
   background:
-    linear-gradient(180deg, rgb(var(--sz-bg-rgb) / 0.702) 0%, rgb(var(--sz-bg-rgb) / 0.902) 45%, var(--sz-bg) 85%),
-    url('/assets/phantom.jpg') center top / cover no-repeat;
+    linear-gradient(180deg, rgb(var(--sz-bg-rgb) / 0.86) 0%, rgb(var(--sz-bg-rgb) / 0.95) 35%, var(--sz-bg) 70%),
+    url('/assets/city.jpg') center top / cover no-repeat;
 }
 .hero::before {
   content: '';
@@ -148,11 +148,14 @@
 
 .certHeader {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
   margin-bottom: 20px;
 }
+
+.certLogo { display: block; width: 150px; height: auto; margin: 0 auto 16px; }
 
 .certCode {
   font-size: 14px;
@@ -177,7 +180,7 @@
   gap: 14px 24px;
 }
 .certGrid > div { display: flex; flex-direction: column; gap: 3px; }
-.certGrid span { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sz-fg-4); }
+.certGrid span { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--sz-fg-4); }
 .certGrid b { font-size: 14px; font-weight: 600; color: var(--sz-fg); }
 
 .specTitle { margin: 22px 0 12px; padding-top: 18px; border-top: 1px solid rgb(var(--sz-tint) / 0.1); font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sz-accent-fg); text-align: start; }

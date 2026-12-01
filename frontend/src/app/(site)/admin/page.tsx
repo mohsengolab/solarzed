@@ -18,6 +18,7 @@ import { printQrLabels, printQrImage } from "./qrPrint";
 import { ProductsPanel, CustomersPanel, AccountPanel, UsersPanel } from "./ManagementPanels";
 import { WarehousesPanel, WarehouseIcon, PersonIcon } from "./WarehousesPanel";
 import TicketsPanel from "./TicketsPanel";
+import StatsPanel from "./StatsPanel";
 import { PartnersPanel, ReviewPanel, WarrantyPhotos } from "./PartnersPanels";
 import SerialInput from "@/components/SerialInput";
 import SmsSettingsPanel from "./SmsSettingsPanel";
@@ -28,10 +29,10 @@ import { ReportWarranties, ReportRolls } from "./Reports";
 import { formatPhone } from "@/lib/countries";
 
 type Role = "superadmin" | "admin" | "counter";
-const VIEWS = ["overview", "reports", "warranties", "review", "partners", "claims", "rolls", "transfers", "holders", "warehouses", "products", "customers", "tickets", "labels", "history", "sms", "settings", "account", "users", "roles"] as const;
+const VIEWS = ["overview", "stats", "reports", "warranties", "review", "partners", "claims", "rolls", "transfers", "holders", "warehouses", "products", "customers", "tickets", "labels", "history", "sms", "settings", "account", "users", "roles"] as const;
 type View = typeof VIEWS[number];
 const LABELS: Record<View, string> = {
-  overview: "نمای کلی", reports: "گزارش‌ها", warranties: "گارانتی‌ها", review: "بررسی عکس‌ها (کانتر)", partners: "همکاران", claims: "ادعاها", history: "سابقه تغییرات", rolls: "رول‌ها", transfers: "انتقال رول", holders: "دارندگان رول", warehouses: "انبارها", products: "محصولات",
+  overview: "نمای کلی", stats: "آمار", reports: "گزارش‌ها", warranties: "گارانتی‌ها", review: "بررسی عکس‌ها (کانتر)", partners: "همکاران", claims: "ادعاها", history: "سابقه تغییرات", rolls: "رول‌ها", transfers: "انتقال رول", holders: "دارندگان رول", warehouses: "انبارها", products: "محصولات",
   labels: "برچسب‌ها", customers: "مشتریان", tickets: "تیکت‌ها", sms: "پیامک", settings: "تنظیمات", account: "حساب کاربری", users: "کاربران", roles: "دسترسی نقش‌ها",
 };
 // Which pages a role sees is chosen by the super administrator («دسترسی نقش‌ها»); the API sends the role's permissions
@@ -54,6 +55,7 @@ const sessionFrom = (s: { role: string; permissions?: string[] }): Session => ({
 // ── SVG Nav Icons ─────────────────────────────────────────────────────────────
 const NavIcons: Record<View, JSX.Element> = {
   overview: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>,
+  stats:    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>,
   reports:  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>,
   warranties:<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>,
   claims:   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="12" x2="12" y2="15"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>,
@@ -184,7 +186,7 @@ function LoginView({ onLogin }: { onLogin: (session: Session) => void }) {
 // ── App shell ────────────────────────────────────────────────────────────────
 
 const NAV_GROUPS: { label?: string; views: View[] }[] = [
-  { views: ["overview", "reports"] },
+  { views: ["overview", "stats", "reports"] },
   { label: "مدیریت", views: ["warranties", "review", "partners", "claims", "tickets", "rolls", "transfers", "holders", "warehouses", "products", "customers", "labels", "history"] },
   { label: "پیکربندی", views: ["sms", "settings"] },
   { label: "حساب", views: ["account", "users", "roles"] },
@@ -237,6 +239,7 @@ function AdminApp({ view: wanted, role, allowed, onNav, onLogout }: { view: View
       </aside>
       <main className={styles.main} dir="rtl">
         {view === "overview"  && <OverviewPanel onNav={onNav} />}
+        {view === "stats"     && <StatsPanel />}
         {view === "reports"   && <ReportsPanel />}
         {view === "products"  && <ProductsPanel />}
         {view === "customers" && <CustomersPanel />}
@@ -507,7 +510,7 @@ function WarrantiesPanel() {
       const all = await adminWarranties<WRow>(list.exportQuery);
       downloadExcel("warranties", all.items, [["code", "کد"], ["status", "وضعیت"], ["type", "نوع"], ["owner", "مالک"], ["phone", "موبایل"],
         ["make", "برند"], ["model", "مدل"], ["vin", "VIN"], ["plate", "پلاک"], ["filmSerial", "ROLL NO"], ["usedLengthM", "مصرف (متر)"], ["invoiceNumber", "فاکتور"],
-        ["installer", "نصاب"], ["installed", "تاریخ نصب"], ["filmEnds", "پایان گارانتی فیلم"], ["createdAt", "ثبت"]]);
+        ["installer", "نصاب"], ["installed", "تاریخ نصب"], ["filmEnds", "پایان گارانتی فیلم"], ["reviewedBy", "تأییدکننده"], ["createdAt", "ثبت"]]);
     } catch (e) { setQrError(fa(errorText(e, "خروجی ناموفق بود."))); }
   }
 
@@ -541,13 +544,14 @@ function WarrantiesPanel() {
       {list.error && <p role="alert" className={styles.errorText}>{list.error}</p>}
       <div className={styles.card}>
         <table className={`${styles.table} ${list.loading ? styles.tableBusy : ""}`}>
-          <thead><tr><th>QR</th><SortTh column="code" label="کد" {...sortProps} /><SortTh column="owner" label="مالک" {...sortProps} /><SortTh column="make" label="خودرو" {...sortProps} />
+          <thead><tr><th title="شماره ردیف؛ تیک برای چاپ QR گارانتی">ردیف</th><SortTh column="code" label="کد" {...sortProps} /><SortTh column="owner" label="مالک" {...sortProps} /><SortTh column="make" label="خودرو" {...sortProps} />
             <SortTh column="type" label="نوع" {...sortProps} /><SortTh column="installer" label="نصاب" {...sortProps} /><SortTh column="installed" label="نصب" {...sortProps} />
-            <SortTh column="filmEnds" label="پایان فیلم" {...sortProps} /><SortTh column="status" label="وضعیت" {...sortProps} /><th>پرچم‌ها</th></tr></thead>
+            <SortTh column="filmEnds" label="پایان فیلم" {...sortProps} /><SortTh column="status" label="وضعیت" {...sortProps} /><th>تأییدکننده (کانتر)</th><th>پرچم‌ها</th></tr></thead>
           <tbody>
-            {list.items.map(w => (
+            {list.items.map((w, i) => (
               <tr key={String(w.ref ?? w.code)} onClick={() => { setSelected(w); setDecStatus("active"); setDecNote(""); setMsg(""); }} style={{ cursor: "pointer" }}>
-                <td onClick={e => e.stopPropagation()}>
+                <td onClick={e => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
+                  <small style={{ opacity: .7, marginInlineEnd: 6 }}>{((list.page - 1) * list.pageSize + i + 1).toLocaleString("fa-IR")}</small>
                   <input type="checkbox" aria-label={`انتخاب ${w.code} برای چاپ QR`} disabled={!seesCodes || w.status === "rejected"}
                     checked={!!checked[w.code]}
                     onChange={e => setChecked(c => { const n = { ...c }; if (e.target.checked) n[w.code] = w; else delete n[w.code]; return n; })} />
@@ -560,6 +564,7 @@ function WarrantiesPanel() {
                 <td>{w.installed}</td>
                 <td>{w.filmEnds ?? "—"}</td>
                 <td><Badge value={w.status} /></td>
+                <td>{w.reviewedBy ? String(w.reviewedBy) : "—"}</td>
                 <td>{(JSON.parse(w.flagsJson || "[]") as string[]).length || "—"}</td>
               </tr>
             ))}
@@ -618,6 +623,7 @@ function WarrantiesPanel() {
                 ["مالک", [["owner", "نام"], ["phone", "موبایل", true]]],
                 ["خودرو", [["make", "برند"], ["model", "مدل"], ["plate", "پلاک", true], ["vin", "VIN", true]]],
                 ["نصب", [["installer", "نصاب"], ["installed", "تاریخ نصب", true], ["sellerName", "فروشنده"], ["sellerPhone", "موبایل فروشنده", true]]],
+                ["تأیید گارانتی", [["reviewedBy", "تأییدکننده (کانتر)"]]],
                 ["فیلم و فاکتور", [["filmSerial", "ROLL NO", true], ["invoiceNumber", "شماره فاکتور", true], ...(seesCodes ? [["rollId", "Serial Number", true] as [string, string, boolean]] : [])]],
               ];
               return <>
@@ -737,13 +743,14 @@ const faDateTime = (v: string) => new Date(v).toLocaleString(FA_DATE, { dateStyl
 function RollHistoryItem({ h }: { h: RollHistoryEvent }) {
   const place = (v?: string | null) => h.kind === "handover" ? (v || "انبار") : (v || "نامشخص");
   const route = h.kind === "moved" || h.kind === "handover" ? `${place(h.from)} ← ${place(h.to)}`
-    : h.kind === "install" ? [h.to && `نصاب: ${h.to}`, h.from && `فروشنده: ${h.from}`].filter(Boolean).join(" · ")
+    : h.kind === "install" ? [h.to && `نصاب: ${h.to}`, h.from && `مشتری: ${h.from}`].filter(Boolean).join(" · ")
     : h.kind === "received" && h.to ? `در ${h.to}` : "";
   return <li className={styles.timelineItem} data-kind={h.kind}>
     <div className={styles.timelineHead}><b>{ROLL_EVENT[h.kind] ?? h.kind}</b><time dateTime={h.at}>{faDateTime(h.at)}</time></div>
     {route && <p>{route}</p>}
     {h.detail && <p className={styles.timelineDetail}>{h.kind === "received" && "بچ: "}<bdi>{h.detail}</bdi></p>}
     {h.installed && <p className={styles.timelineDetail}>تاریخ نصب: {new Date(h.installed).toLocaleDateString(FA_DATE)}{h.status && <> · {fa(h.status)}</>}</p>}
+    {h.kind === "install" && <p className={styles.timelineDetail}>{h.status === "rejected" ? "رد گارانتی" : "تأییدیه گارانتی"}: {h.approvedBy ? <>اپراتور <bdi>{h.approvedBy}</bdi></> : h.status === "pending" ? "در انتظار بررسی" : "—"}</p>}
     {h.deliveredAt && <p className={styles.timelineDetail}>زمان تحویل: {faDateTime(h.deliveredAt)}</p>}
     {h.by && <p className={styles.timelineDetail}>ثبت توسط <bdi>{h.by}</bdi></p>}
   </li>;
@@ -1059,11 +1066,11 @@ function RollsPanel() {
           <p dir="ltr" style={{ margin: "0 0 8px", fontWeight: 700, fontSize: "1.25rem", fontFamily: "monospace", letterSpacing: ".05em" }}>ROLL NO: {qrView.roll.rollNo || "—"}</p>
           <img src={qrView.src} alt={`QR رول ${qrView.roll.id}`}
             style={{ display: "block", width: "max(140px, min(360px, 100%, calc(90vh - 260px)))", height: "auto", margin: "4px auto", background: "#fff", borderRadius: 8, imageRendering: "pixelated" }} />
-          <p dir="ltr" style={{ margin: "0 0 12px", opacity: .75 }}>SN: {qrView.roll.id}</p>
+          <p dir="ltr" style={{ margin: "0 0 12px", opacity: .75 }}>S/N: {qrView.roll.id}</p>
           {qrViewError && <p role="alert" className={styles.errorText}>{qrViewError}</p>}
           <div className={styles.filters} style={{ justifyContent: "center" }}>
             <button type="button" className={styles.btnPrimary} autoFocus
-              onClick={() => { printQrImage(`QR ${qrView.roll.id}`, qrView.src, qrView.roll.id, qrView.roll.rollNo ? `ROLL NO: ${qrView.roll.rollNo}` : undefined).catch(ex => setQrViewError(fa(errorText(ex, "چاپ ناموفق بود.")))); }}>چاپ QR</button>
+              onClick={() => { printQrImage(`QR ${qrView.roll.id}`, qrView.src, `S/N: ${qrView.roll.id}`, qrView.roll.rollNo ? `ROLL NO: ${qrView.roll.rollNo}` : undefined).catch(ex => setQrViewError(fa(errorText(ex, "چاپ ناموفق بود.")))); }}>چاپ QR</button>
             <button type="button" className={styles.ghost} onClick={() => setQrView(null)}>بستن</button>
           </div>
         </div>

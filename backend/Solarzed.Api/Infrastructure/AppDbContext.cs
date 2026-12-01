@@ -14,6 +14,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<BoxLabel> BoxLabels => Set<BoxLabel>();
     public DbSet<ActivationChallenge> ActivationChallenges => Set<ActivationChallenge>();
     public DbSet<WarrantyClaim> WarrantyClaims => Set<WarrantyClaim>();
+    public DbSet<ClaimPhoto> ClaimPhotos => Set<ClaimPhoto>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     public DbSet<BoxTransfer> BoxTransfers => Set<BoxTransfer>();
     public DbSet<PortalUser> PortalUsers => Set<PortalUser>();
@@ -37,6 +38,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     {
         mb.Entity<WarrantyClaim>().HasOne<WarrantyRegistration>().WithMany().HasForeignKey(x => x.WarrantyCode).OnDelete(DeleteBehavior.Restrict);
         mb.Entity<WarrantyClaim>().HasIndex(x => new { x.Stage, x.CreatedAt });
+        mb.Entity<WarrantyClaim>().HasIndex(x => x.WarrantyCode);
+        mb.Entity<ClaimPhoto>().HasOne<WarrantyClaim>().WithMany().HasForeignKey(x => x.ClaimId).OnDelete(DeleteBehavior.Cascade);
+        mb.Entity<ClaimPhoto>().HasIndex(x => x.ClaimId);
         mb.Entity<AuditEntry>().HasIndex(x => new { x.EntityType, x.EntityId, x.At });
         mb.Entity<AuditEntry>().HasIndex(x => x.At);
 

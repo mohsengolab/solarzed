@@ -84,15 +84,48 @@ export function VehicleTabs<T extends CarLike>({ cars, children }: { cars: T[][]
   const at = Math.min(picked, Math.max(cars.length - 1, 0));
   if (cars.length < 2) return <>{cars[0] ? children(cars[0]) : null}</>;
   return <div className={css.tabsWrap}>
+    <h3 className={css.tabsTitle}>{t("Choose a vehicle")}</h3>
     <p className={css.tabsLead}>{t("{n} vehicles have a Solarzed warranty. Pick a vehicle to see its coverage and cards.", { n: cars.length })}</p>
     <div className={css.tabs} role="tablist" aria-label={t("Vehicles")}>
       {cars.map((car, i) => <button key={i} type="button" role="tab" aria-selected={i === at} className={css.tab} onClick={() => setPicked(i)}>
+        <span className={css.tabKicker}>{t("Vehicle {n}", { n: i + 1 })}</span>
         <b>{car[0].make} {car[0].model}</b>
         <span dir="ltr" className={css.tabPlate}>{car[0].plate}</span>
         <small>{t(car.length === 1 ? "{n} warranty" : "{n} warranties", { n: car.length })}</small>
       </button>)}
     </div>
     <div role="tabpanel" className={css.tabPanel}>{children(cars[at])}</div>
+  </div>;
+}
+
+/** The window or panel names a warranty covers, e.g. "Left front · Right front". */
+export function areaNames(t: (s: string) => string, areas: string[]) {
+  const names = new Map([...WINDOWS, ...PANELS]);
+  return areas.map(a => t(names.get(a) ?? a)).join(" · ");
+}
+
+type CardLike = { areas: string[]; type: "tint" | "ppf"; product?: string | null; status?: string };
+
+/**
+ * One warranty card at a time on a vehicle: when films were registered separately (e.g. the windshield and the side
+ * windows), a row of tabs named by the windows each card covers picks which card is shown.
+ */
+export function CardTabs<T extends CardLike>({ cards, children }: { cards: T[]; children: (card: T) => ReactNode }) {
+  const t = useT();
+  const [picked, setPicked] = useState(0);
+  const at = Math.min(picked, Math.max(cards.length - 1, 0));
+  if (cards.length < 2) return <>{cards[0] ? children(cards[0]) : null}</>;
+  return <div className={css.tabsWrap}>
+    <h3 className={css.tabsTitle}>{t("Warranty cards of this vehicle")}</h3>
+    <p className={css.tabsLead}>{t("Each card covers the windows written on it. Pick a card to see it.")}</p>
+    <div className={css.tabs} role="tablist" aria-label={t("Warranty cards")}>
+      {cards.map((c, i) => <button key={i} type="button" role="tab" aria-selected={i === at} className={css.tab} onClick={() => setPicked(i)}>
+        <span className={css.tabKicker}>{t("Card {n}", { n: i + 1 })}</span>
+        <b>{areaNames(t, c.areas) || (c.type === "ppf" ? t("Paint protection film") : t("Window film"))}</b>
+        {c.product && <small dir="auto">{c.product}</small>}
+      </button>)}
+    </div>
+    <div role="tabpanel" className={css.tabPanel}>{children(cards[at])}</div>
   </div>;
 }
 

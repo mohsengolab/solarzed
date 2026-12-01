@@ -74,8 +74,8 @@
   background: var(--sz-panel);
   border-inline-end: 1px solid rgb(var(--sz-tint) / 0.06);
   position: sticky;
-  top: 0;
-  height: 100vh;
+  top: var(--sz-bar, 0);
+  height: calc(100vh - var(--sz-bar, 0px));
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--sz-tint) / 0.08) transparent;

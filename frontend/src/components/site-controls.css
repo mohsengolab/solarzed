@@ -1,6 +1,7 @@
 /*
- * Day/night button and language switch, fixed in the same corner of every page
- * (home, product, landing, site and admin pages). Self-contained: the home pages don't load the site stylesheet.
+ * Day/night button and language switch: one small bar fixed in the top-right corner of every page, the same spot on
+ * phones and desktops (home, product, landing, site, account and admin pages), so it never moves while scrolling or
+ * between pages. Self-contained: the home pages don't load the site stylesheet.
  */
 .sz-corner {
   --szc-bg: rgb(4 11 28 / 0.85);
@@ -8,14 +9,23 @@
   --szc-line: rgb(255 255 255 / 0.18);
   --szc-teal: #1fc3cf;
   position: fixed;
-  top: 112px;
-  right: 16px;
+  top: 8px;
+  right: 8px;
   z-index: 1000;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--szc-line);
+  background: var(--szc-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.15);
   direction: ltr;
+  /* Its own compositing layer: no jitter while the page scrolls or the mobile address bar slides. */
+  transform: translateZ(0);
 }
 html[data-theme="light"] .sz-corner {
   --szc-bg: rgb(244 248 251 / 0.85);
@@ -25,18 +35,12 @@ html[data-theme="light"] .sz-corner {
 
 .sz-corner .sz-lang {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: 2px;
-  padding: 3px;
-  border-radius: 999px;
-  border: 1px solid var(--szc-line);
-  background: var(--szc-bg);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.15);
 }
 .sz-corner .sz-lang button {
-  width: 32px;
-  height: 28px;
+  width: 30px;
+  height: 26px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -55,31 +59,33 @@ html[data-theme="light"] .sz-corner {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 26px;
+  height: 26px;
   margin: 0;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid var(--szc-line);
-  background: var(--szc-bg);
-  backdrop-filter: blur(8px);
+  border: 0;
+  background: none;
   color: var(--szc-fg);
   cursor: pointer;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.15);
 }
-.sz-theme-toggle:hover { border-color: var(--szc-teal); }
-.sz-theme-toggle span { font-size: 18px; line-height: 1; }
+.sz-theme-toggle:hover { color: var(--szc-teal); }
+.sz-theme-toggle span { font-size: 15px; line-height: 1; }
 .sz-theme-toggle .sz-icon-moon,
 html[data-theme="light"] .sz-theme-toggle .sz-icon-sun { display: none; }
 html[data-theme="light"] .sz-theme-toggle .sz-icon-moon { display: inline; }
 
-/* Phones: one compact row in the bottom corner, clear of headings and form fields. */
-@media (max-width: 600px) {
-  .sz-corner { top: auto; bottom: 16px; right: 12px; flex-direction: row; }
-  .sz-corner .sz-lang { flex-direction: row; }
-  .sz-corner .sz-lang button { width: 30px; }
-  .sz-theme-toggle { width: 36px; height: 36px; }
-  /* Room under the footer so the row never hides the last links. */
-  body:has(.sz-corner) { padding-bottom: 64px; }
+/*
+ * A band at the very top of every page holds the bar, so it never covers a logo or a header button. The body becomes
+ * the containing block, so headers positioned at top: 0 start under the band; fixed headers use --sz-bar themselves.
+ */
+:root { --sz-bar: 44px; }
+body:has(.sz-corner) { position: relative; border-top: var(--sz-bar) solid transparent; }
+/* The band stays put while the page scrolls under it. */
+body:has(.sz-corner)::before {
+  content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--sz-bar); z-index: 999;
+  background: var(--sz-bg, #040b1c); border-bottom: 1px solid var(--szc-line, rgb(255 255 255 / 0.08));
 }
-@media print { .sz-corner { display: none; } }
+html[data-theme="light"] body:has(.sz-corner)::before { background: var(--sz-bg, #f4f8fb); border-bottom-color: rgb(11 29 58 / 0.1); }
+
+@media print { .sz-corner, body:has(.sz-corner)::before { display: none; } body:has(.sz-corner) { border-top: 0; } }

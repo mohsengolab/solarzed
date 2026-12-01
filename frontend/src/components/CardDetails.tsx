@@ -3,6 +3,7 @@
 import type { WarrantyCard } from "@/lib/api";
 import { useT } from "@/lib/i18n/client";
 import css from "./CardDetails.module.css";
+import { SPEC_NAMES } from "./FilmSpecs";
 
 /**
  * Shown under the gold card: what each line on the card means, what the film's datasheet values (VLT, IRR, UVR,
@@ -12,9 +13,9 @@ export default function CardDetails({ card }: { card: WarrantyCard }) {
   const t = useT();
   const s = card.specs;
   const specs = ([
-    ["VLT", s?.vlt != null ? `${s.vlt}%` : null, t("Visible Light Transmission: how much visible light passes through the film. A lower number means a darker film and more privacy.")],
-    ["IRR", s?.irr != null ? `${s.irr}%` : null, t("Infrared Rejection: how much of the sun's infrared (the heat you feel) the film blocks. A higher number means a cooler cabin.")],
-    ["UVR", s?.uvr != null ? `${s.uvr}%` : null, t("Ultraviolet Rejection: how much UV the film blocks. UV fades the interior and harms the skin.")],
+    [SPEC_NAMES.vlt, s?.vlt != null ? `${s.vlt}%` : null, t("Visible Light Transmission: how much visible light passes through the film. A lower number means a darker film and more privacy.")],
+    [SPEC_NAMES.irr, s?.irr != null ? `${s.irr}%` : null, t("Infrared Rejection: how much of the sun's infrared (the heat you feel) the film blocks. A higher number means a cooler cabin.")],
+    [SPEC_NAMES.uvr, s?.uvr != null ? `${s.uvr}%` : null, t("Ultraviolet Rejection: how much UV the film blocks. UV fades the interior and harms the skin.")],
     [t("Thickness"), s?.thicknessMil != null ? `${Number(s.thicknessMil)} mil` : null, t("Thickness of the film in mil (1 mil = 0.0254 mm). A thicker film is stronger and more resistant to scratches and impacts.")],
   ] as const).filter(([, value]) => value != null);
   const fields: [string, string][] = [

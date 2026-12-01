@@ -166,4 +166,67 @@ public class WarrantyController(AppDbContext db, WarrantyCards? warrantyCards = 
         if (matches.Count != 1 || !WarrantyCards.KeyMatches(matches[0], key)) return invalid;
         return Ok(await cards.View(matches[0]));
     }
+
+    const long ClaimUploadLimit = PhotoRules.MaxPhotos * PhotoRules.MaxBytes + 65536;
+
+    /// <summary>
+    /// A customer asks to use their warranty from the warranty inquiry page: multipart form with "ref" (the card's
+    /// opaque reference from the inquiry), "phone" (the mobile the warranty is registered to, which proves it is theirs),
+    /// "description", and 1–6 photos of the problem. It opens a claim the counter follows up; the counter decides it.
+    /// </summary>
+    [HttpPost("claims"), EnableRateLimiting("warranty-lookup"), RequestSizeLimit(ClaimUploadLimit), RequestFormLimits(MultipartBodyLengthLimit = ClaimUploadLimit)]
+    public async Task<IActionResult> OpenClaim(CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        if (!Request.HasFormContentType) return BadRequest(new { error = "Send the form with the photos." });
+        try
+        {
+            var form = await Request.ReadFormAsync(ct);
+            var code = Confidential.Unref(form["ref"].ToString());
+            var w = code == null ? null : await db.WarrantyRegistrations.AsNoTracking().FirstOrDefaultAsync(x => x.Code == code, ct);
+            if (w == null) return NotFound(new { error = "Warranty not found." });
+
+            string mobile;
+            try { mobile = PortalService.CanonicalPhone(form["phone"].ToString()); }
+            catch (ActivationError) { return BadRequest(new { error = "Enter the mobile number the warranty is registered to." }); }
+            if (!PortalService.PhoneVariants(mobile).Contains(w.Phone))
+                return BadRequest(new { error = "This mobile number is not the one the warranty is registered to." });
+
+            var description = form["description"].ToString().Trim();
+            if (description.Length is < 10 or > 2000) return BadRequest(new { error = "Describe the problem in 10–2000 characters." });
+
+            if (form.Files.Count is < 1 or > PhotoRules.MaxPhotos) return BadRequest(new { error = $"Add 1 to {PhotoRules.MaxPhotos} photos of the problem." });
+            var photos = new List<(string Type, byte[] Data)>();
+            foreach (var file in form.Files)
+            {
+                if (file.Length == 0 || file.Length > PhotoRules.MaxBytes) return BadRequest(new { error = "Each photo must be smaller than 4 MB." });
+                using var buffer = new MemoryStream();
+                await file.CopyToAsync(buffer, ct);
+                var data = buffer.ToArray();
+                var type = PhotoRules.Sniff(data);
+                if (type == null) return BadRequest(new { error = "Photos must be JPEG, PNG or WebP images." });
+                photos.Add((type, data));
+            }
+
+            // One open request at a time per warranty from the website: the counter is already following the earlier one.
+            if (await db.WarrantyClaims.AnyAsync(c => c.WarrantyCode == w.Code && c.Channel == ClaimChannel.Website && c.Stage != ClaimStage.Closed, ct))
+                return Conflict(new { error = "A request for this warranty is already being followed up. Solarzed will contact you." });
+
+            var now = DateTime.UtcNow;
+            var claim = new WarrantyClaim
+            {
+                WarrantyCode = w.Code, Channel = ClaimChannel.Website, Description = description, ContactPhone = mobile,
+                CreatedAt = now, UpdatedAt = now, CreatedBy = "customer",
+            };
+            do claim.Id = ClaimService.NewId(now); while (await db.WarrantyClaims.AnyAsync(c => c.Id == claim.Id, ct));
+            db.WarrantyClaims.Add(claim);
+            foreach (var (type, data) in photos)
+                db.ClaimPhotos.Add(new ClaimPhoto { ClaimId = claim.Id, ContentType = type, Data = data, SizeBytes = data.Length, CreatedAt = now });
+            AuditLog.Add(db, "customer", "claim", claim.Id, "created", AuditLog.Diff(("warrantyCode", null, w.Code), ("channel", null, ClaimChannel.Website), ("description", null, description)));
+            AuditLog.Add(db, "customer", "warranty", w.Code, "claimOpened", AuditLog.Diff(("claim", null, claim.Id)));
+            await db.SaveChangesAsync(ct);
+            return Ok(new { id = claim.Id });
+        }
+        catch (InvalidDataException) { return BadRequest(new { error = "The photos are too large." }); }
+    }
 }

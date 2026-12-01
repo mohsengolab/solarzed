@@ -17,6 +17,8 @@ public class WarrantyClaim
     public ClaimChannel Channel { get; set; }
     [MaxLength(2000)] public string Description { get; set; } = default!;
     [MaxLength(1000)] public string? RequiredDocuments { get; set; }          // what the customer still has to provide
+    // Mobile the customer left to be called back on (claims sent from the public warranty inquiry page).
+    [MaxLength(30)] public string? ContactPhone { get; set; }
 
     public ClaimStage Stage { get; set; } = ClaimStage.Received;
     public ClaimCause Cause { get; set; } = ClaimCause.Undetermined;
@@ -39,6 +41,17 @@ public class WarrantyClaim
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     [ConcurrencyCheck] public int Revision { get; set; }
+}
+
+/// <summary>A photo the customer attaches to a warranty claim from the public warranty inquiry page.</summary>
+public class ClaimPhoto
+{
+    [Key] public long Id { get; set; }
+    [MaxLength(24)] public string ClaimId { get; set; } = default!;
+    [MaxLength(40)] public string ContentType { get; set; } = default!;
+    public byte[] Data { get; set; } = default!;
+    public int SizeBytes { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
 // Append-only change log. Rows are never updated or deleted by the application.

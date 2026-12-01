@@ -27,6 +27,7 @@ public static class Permissions
     [
         new("overview", "نمای کلی", [new("overview.view", "دیدن صفحه")]),
         new("reports", "گزارش‌ها", [new("reports.view", "دیدن گزارش‌ها و خروجی CSV")]),
+        new("stats", "آمار", [new("stats.view", "دیدن آمار فروش، نصب، نصاب‌ها (رتبه و امتیاز) و جغرافیا")]),
         new("warranties", "گارانتی‌ها", [
             new("warranties.view", "دیدن لیست گارانتی‌ها و عکس‌ها"),
             new("warranties.edit", "تأیید / رد گارانتی و ارسال دوباره کارت طلایی")]),
@@ -77,7 +78,7 @@ public static class Permissions
     {
         "superadmin" => All,
         "admin" => All.Where(k => !k.StartsWith("customers.") && !k.StartsWith("review.") && k is not ("rolls.create" or "rolls.delete" or "codes.view")).ToHashSet(),
-        "counter" => new HashSet<string> { "review.view", "review.edit", "labels.view", "labels.transfer" },
+        "counter" => new HashSet<string> { "review.view", "review.edit", "labels.view", "labels.transfer", "claims.view", "claims.edit" },
         _ => new HashSet<string>(),
     };
 
