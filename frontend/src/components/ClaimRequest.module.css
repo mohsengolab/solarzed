@@ -1,0 +1,29 @@
+.open {
+  display: block; width: 100%; max-width: 520px; margin: 16px auto 0; min-height: 50px; border-radius: 12px;
+  border: 1.5px solid var(--sz-teal); background: rgb(var(--sz-tint) / 0.04); color: var(--sz-fg);
+  font: 700 15px var(--sz-font); cursor: pointer;
+}
+.open:hover { background: #1fc3cf1f; }
+.box {
+  display: grid; gap: 14px; max-width: 520px; margin: 16px auto 0; padding: 18px; border-radius: 14px; text-align: start;
+  border: 1px solid rgb(var(--sz-tint) / 0.16); background: rgb(var(--sz-tint) / 0.04);
+}
+.box h3 { margin: 0; font-size: 17px; color: var(--sz-fg); }
+.box p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--sz-fg-2); }
+.lead { font-size: 13px !important; }
+.field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--sz-fg-2); }
+.field textarea {
+  width: 100%; padding: 12px; border-radius: 10px; border: 1px solid rgb(var(--sz-tint) / 0.25);
+  background: rgb(var(--sz-tint) / 0.05); color: var(--sz-fg); font: 15px/1.6 var(--sz-font); resize: vertical;
+}
+.error { color: var(--sz-red) !important; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.send {
+  flex: 1 1 200px; min-height: 50px; border: 0; border-radius: 12px; background: var(--sz-grad); color: #04122a;
+  font: 800 15px var(--sz-font); cursor: pointer;
+}
+.send:disabled { opacity: .7; cursor: wait; }
+.cancel {
+  min-height: 50px; padding: 0 18px; border-radius: 12px; border: 1px solid rgb(var(--sz-tint) / 0.25);
+  background: none; color: var(--sz-fg-2); font: 700 14px var(--sz-font); cursor: pointer;
+}

@@ -6,6 +6,8 @@ import s from "./admin.module.css";
 import { backdropProps } from "@/components/backdrop";
 import { usePaged, SortTh, Pager, FilterBar, countActive, errorText } from "./AdminKit";
 import { useCan } from "./RolesPanel";
+import { ClaimPhotos } from "./PartnersPanels";
+import { formatPhone } from "@/lib/countries";
 
 // ── Labels (policy §4–§6) ─────────────────────────────────────────────────────
 
@@ -52,7 +54,7 @@ const money = (v?: number | null) => v == null ? "—" : Number(v).toLocaleStrin
 
 type Due = { acknowledgeBy: string; initialReviewBy: string; decisionBy: string | null; overdue: boolean; overdueStage: string | null };
 export type Claim = {
-  id: string; warrantyCode: string; channel: string; description: string; requiredDocuments: string | null;
+  id: string; warrantyCode: string; channel: string; description: string; contactPhone?: string | null; requiredDocuments: string | null;
   stage: string; cause: string; decision: string; decisionNote: string | null; remedy: string; remedyNote: string | null;
   laborCost: number | null; partsCost: number | null; otherCost: number | null; totalCost: number;
   createdAt: string; createdBy: string; acknowledgedAt: string | null; initialReviewedAt: string | null; documentsCompleteAt: string | null;
@@ -65,6 +67,7 @@ type ClaimDetail = {
   warranty: Record<string, string | null>;
   roll: { id: string; modelCode: string; batch: string; supplier: string } | null;
   history: AuditRow[];
+  photos?: { id: number; createdAt: string }[];
 };
 
 // ── Shared pieces ─────────────────────────────────────────────────────────────
@@ -182,11 +185,14 @@ function ClaimDialog({ id, onClose, onSaved }: { id: string; onClose: () => void
       {!detail ? <p className={s.loading}>{msg || "در حال بارگذاری…"}</p> : <>
         <dl>
           {[["کد گارانتی", w?.code], ["وضعیت گارانتی", w?.status], ["مالک", w?.owner], ["موبایل", w?.phone], ["خودرو", `${w?.make} ${w?.model}`],
-            ["VIN", w?.vin], ["پلاک", w?.plate], ["نصاب", w?.installer], ["تاریخ نصب", w?.installed], ["پایان گارانتی فیلم", w?.filmEnds],
+            ["VIN", w?.vin], ["پلاک", w?.plate], ["نصاب", w?.installer && `${w.installer}${w.installerPhone ? ` (⁦${formatPhone(w.installerPhone)}⁩)` : ""}`], ["تاریخ نصب", w?.installed], ["پایان گارانتی فیلم", w?.filmEnds],
+            ["تأییدکننده گارانتی", w?.reviewedBy], ...(c!.contactPhone ? [["موبایل تماس مشتری", `⁦${formatPhone(c!.contactPhone)}⁩`]] : []),
             ["Serial Number / Batch", detail.roll ? `${detail.roll.id} · ${detail.roll.batch} · ${detail.roll.supplier}` : "—"],
             ["کانال", CHANNELS[c!.channel]], ["ثبت", `${when(c!.createdAt)} · ${c!.createdBy}`]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "—"}</dd></div>)}
         </dl>
         <p><b>شرح مشکل:</b> {c!.description}</p>
+        {(detail.photos?.length ?? 0) > 0 && <><b>عکس‌های مشتری</b><ClaimPhotos ids={detail.photos!.map(p => p.id)} /></>}
+        <p className={s.empty} style={{ margin: "4px 0" }}>اگر علت «نصب» باشد و ادعا پذیرفته شود، به‌عنوان مرجوعی در پنل نصاب ثبت و از امتیاز او کم می‌شود.</p>
         <p>
           <DueBadge c={c!} />{" "}
           تأیید دریافت تا {when(c!.due.acknowledgeBy)} · بررسی اولیه تا {when(c!.due.initialReviewBy)}

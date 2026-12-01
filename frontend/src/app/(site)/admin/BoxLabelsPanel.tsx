@@ -93,7 +93,7 @@ export default function BoxLabelsPanel({ onSettings }: { onSettings: () => void 
     if (!chosen.length || chosen.some(label => !previews[label.id])) { setError(fa("Select unused labels and wait for their QR previews.")); return; }
     await printQrLabels("Solarzed warranty cards", width, height, chosen.map(label => ({
       qr: previews[label.id], alt: `Serial Number ${label.rollId}`, title: "SERIAL NUMBER",
-      lines: [label.rollId!, `${label.product} · ${label.type.toUpperCase()}`],
+      lines: [`S/N: ${label.rollId!}`, `${label.product} · ${label.type.toUpperCase()}`],
       footer: "Your installer registers this warranty",
     })));
   }

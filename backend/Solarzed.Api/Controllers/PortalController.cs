@@ -287,6 +287,45 @@ public class PortalController(PortalService portal, BoxTransferService transfers
         return Ok(new { warranties = me.Phone is { } phone ? await portal.Warranties(phone) : Array.Empty<WarrantyPublic>() });
     }
 
+    // ── Returns (مرجوعی): customer claims on the installer's installations, and the installer's score ──
+
+    /// <summary>
+    /// Claims customers opened on warranties this installer registered, with how each was decided, and the installer's
+    /// score: returns the counter accepted as an installation fault cost points (see <see cref="InstallerScoring"/>).
+    /// </summary>
+    [HttpGet("returns")]
+    public async Task<IActionResult> Returns(CancellationToken ct)
+    {
+        var me = await Me();
+        if (me.Phone is not { } phone || me.Partner != PartnerStatus.Approved) return Ok(new { items = Array.Empty<object>(), score = (object?)null });
+        var installs = await db.WarrantyRegistrations.AsNoTracking().Where(w => w.InstallerPhone == phone)
+            .Select(w => new { w.Code, w.Status, w.Make, w.Model, w.Plate, w.Installed }).ToListAsync(ct);
+        var codes = installs.Select(w => w.Code).ToList();
+        var claims = await db.WarrantyClaims.AsNoTracking().Where(c => codes.Contains(c.WarrantyCode)).OrderByDescending(c => c.CreatedAt).ToListAsync(ct);
+        var byCode = installs.ToDictionary(w => w.Code);
+        var approved = installs.Count(w => w.Status == WarrantyStatus.Active);
+        var rejected = installs.Count(w => w.Status == WarrantyStatus.Rejected);
+        var returns = claims.Count(InstallerScoring.IsReturn);
+        var score = InstallerScoring.Score(approved, rejected, returns);
+        return Ok(new
+        {
+            items = claims.Select(c =>
+            {
+                var w = byCode[c.WarrantyCode];
+                return new
+                {
+                    c.Id, c.CreatedAt, c.Description,
+                    stage = c.Stage.ToString().ToLowerInvariant(), decision = c.Decision.ToString().ToLowerInvariant(),
+                    cause = c.Cause.ToString().ToLowerInvariant(), c.DecisionNote,
+                    w.Make, w.Model, plate = WarrantyService.MaskPlate(w.Plate), w.Installed,
+                    penalty = InstallerScoring.IsReturn(c) ? InstallerScoring.PerReturn : 0,
+                };
+            }),
+            score = new { approved, rejected, returns, open = claims.Count(c => c.Stage != ClaimStage.Closed && c.Decision == ClaimDecision.None), points = score,
+                tier = InstallerScoring.Tier(score), rules = InstallerScoring.Rules },
+        });
+    }
+
     // ── Installation photos: the vehicle's owner and the installer who registered it can see them ──
 
     /// <summary>The installation photos of a warranty the signed-in user owns or installed.</summary>

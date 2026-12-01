@@ -5,7 +5,8 @@ import Link from "next/link";
 import { lookupOwner, WarrantyCard } from "@/lib/api";
 import GoldCard from "@/components/GoldCard";
 import CardDetails from "@/components/CardDetails";
-import VehicleCoverage, { byVehicle, VehicleTabs } from "@/components/VehicleCoverage";
+import ClaimRequest from "@/components/ClaimRequest";
+import VehicleCoverage, { byVehicle, VehicleTabs, CardTabs } from "@/components/VehicleCoverage";
 import { useT } from "@/lib/i18n/client";
 import styles from "./warranty.module.css";
 
@@ -75,7 +76,7 @@ export default function WarrantyPage() {
               <VehicleTabs cars={byVehicle(cards)}>{car => <div className={styles.cards}>
                 <VehicleCoverage title={`${car[0].make} ${car[0].model} · ${car[0].plate}`}
                   items={car.map(c => ({ ...c, film: c.product }))} />
-                {car.map((c, j) => <div key={j}><GoldCard card={c} /><CardDetails card={c} /></div>)}
+                <CardTabs cards={car}>{c => <div><GoldCard card={c} />{c.status !== "rejected" && <ClaimRequest key={c.ref} cardRef={c.ref} />}<CardDetails card={c} /></div>}</CardTabs>
               </div>}</VehicleTabs></>}
           </div>}
 

@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
-  adminPartners, adminAddPartner, adminPartnerStatus, adminReviewList, adminReviewDecide, adminReviewResendCard, adminReviewPhoto, adminWarrantyPhotos,
+  adminPartners, adminAddPartner, adminPartnerStatus, adminReviewList, adminReviewDecide, adminReviewResendCard, adminClaimPhoto, adminReviewPhoto, adminWarrantyPhotos,
   fa, FA_DATE, PHOTO_KINDS, type PartnerRow, type ReviewItem,
 } from "@/lib/api";
 import s from "./admin.module.css";
@@ -170,14 +170,14 @@ export function PartnersPanel({ onReview }: { onReview: () => void }) {
 
 // ── کانتر: بررسی عکس‌های نصب ──────────────────────────────────────────────────
 
-function Photo({ id, alt, onOpen }: { id: number; alt: string; onOpen: (url: string) => void }) {
+function Photo({ id, alt, onOpen, load = adminReviewPhoto }: { id: number; alt: string; onOpen: (url: string) => void; load?: (id: number) => Promise<string> }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let current: string | null = null; let alive = true;
-    adminReviewPhoto(id).then(u => { current = u; if (alive) setUrl(u); else URL.revokeObjectURL(u); }).catch(() => alive && setFailed(true));
+    load(id).then(u => { current = u; if (alive) setUrl(u); else URL.revokeObjectURL(u); }).catch(() => alive && setFailed(true));
     return () => { alive = false; if (current) URL.revokeObjectURL(current); };
-  }, [id]);
+  }, [id, load]);
   return <button type="button" className={own.thumb} disabled={!url} onClick={() => url && onOpen(url)}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
     {url ? <img src={url} alt={alt} /> : <span>{failed ? "خطا" : "…"}</span>}
@@ -200,6 +200,20 @@ export function WarrantyPhotos({ refId }: { refId: string }) {
   return <>
     {items.length === 0 ? <p className={s.empty}>عکسی برای این گارانتی ارسال نشده است.</p> :
       <div className={own.photos}>{items.map(p => <Photo key={p.id} id={p.id} alt={KIND_FA[p.kind] ?? p.kind} onOpen={setZoom} />)}</div>}
+    {zoom && <div className={own.lightbox} style={{ zIndex: 110 }} role="dialog" aria-label="نمایش عکس" onClick={() => setZoom(null)}>
+      <button type="button" aria-label="بستن">×</button>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={zoom} alt="" />
+    </div>}
+  </>;
+}
+
+/** Photos a customer attached to a warranty claim, with click-to-zoom. */
+export function ClaimPhotos({ ids }: { ids: number[] }) {
+  const [zoom, setZoom] = useState<string | null>(null);
+  if (!ids.length) return <p className={s.empty}>عکسی پیوست نشده است.</p>;
+  return <>
+    <div className={own.photos}>{ids.map((id, i) => <Photo key={id} id={id} alt={`عکس ${(i + 1).toLocaleString("fa-IR")}`} onOpen={setZoom} load={adminClaimPhoto} />)}</div>
     {zoom && <div className={own.lightbox} style={{ zIndex: 110 }} role="dialog" aria-label="نمایش عکس" onClick={() => setZoom(null)}>
       <button type="button" aria-label="بستن">×</button>
       {/* eslint-disable-next-line @next/next/no-img-element */}

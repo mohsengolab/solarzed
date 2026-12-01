@@ -30,6 +30,8 @@
 
 /* Vehicle switcher: one vehicle shown at a time when a mobile has several. */
 .tabsWrap { display: grid; gap: 14px; width: 100%; }
+.tabsTitle { margin: 0; font-size: 15px; font-weight: 800; color: var(--sz-fg); text-align: start; }
+.tabKicker { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: #1fc3cf; }
 .tabsLead { margin: 0; font-size: 13px; color: var(--sz-fg-3); text-align: start; }
 .tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
 .tab { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px 14px; border-radius: 14px; cursor: pointer; text-align: start;

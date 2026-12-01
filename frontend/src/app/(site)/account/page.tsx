@@ -16,6 +16,7 @@ import PhoneInput from "@/components/PhoneInput";
 import { citiesOf, countryFromText, countryOfPhone, findCountry, formatPhone, isValidMobile, toE164 } from "@/lib/countries";
 import type { CountryCode } from "libphonenumber-js/mobile";
 import ActivationFlow from "../activate/ActivationFlow";
+import ReturnsSection from "./ReturnsSection";
 import InstallerSection, { toCars } from "./InstallerSection";
 import { Empty, ListToolbar, Pager, useListView } from "./ListTools";
 import RollCards from "./RollCards";
@@ -45,8 +46,8 @@ const ICONS: Record<string, string> = {
 };
 const Icon = ({ name }: { name: string }) => <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" d={ICONS[name]} /></svg>;
 
-type Tab = "overview" | "profile" | "rolls" | "transfer" | "warranty" | "register" | "installations" | "tickets";
-const ALL_TABS: Tab[] = ["overview", "profile", "rolls", "transfer", "warranty", "register", "installations", "tickets"];
+type Tab = "overview" | "profile" | "rolls" | "transfer" | "warranty" | "register" | "installations" | "returns" | "tickets";
+const ALL_TABS: Tab[] = ["overview", "profile", "rolls", "transfer", "warranty", "register", "installations", "returns", "tickets"];
 const tabFromHash = (): Tab => { const h = typeof window === "undefined" ? "" : window.location.hash.slice(1); return (ALL_TABS as string[]).includes(h) ? h as Tab : "overview"; };
 
 const SEEN_KEY = "sz-ticket-seen";
@@ -384,15 +385,18 @@ export default function AccountPage() {
   const openTickets = tickets.filter(t => t.status !== "closed").length;
   const name = fullName(user);
 
+  // A started roll still counts as stock until less than 60 cm of it is left.
+  const rollCount = boxes.length + usedBoxes.filter(b => b.remainingM == null || b.remainingM >= 0.6).length;
   const menu: { id: Tab; label: string; count?: ReactNode; hot?: boolean }[] = [
     { id: "overview", label: t("Overview") },
     ...(installer ? [
       { id: "register" as Tab, label: t("Register installation") },
       { id: "installations" as Tab, label: t("Installations"), count: cars.length || undefined, hot: rejectedInstalls > 0 },
+      { id: "returns" as Tab, label: t("Returns and score") },
     ] : []),
     // Installers follow every warranty they registered under Installations, so they get no separate Warranties section.
     ...(installer ? [] : [{ id: "warranty" as Tab, label: t("Warranties"), count: warranties.length || undefined }]),
-    { id: "rolls", label: t("Rolls"), count: boxes.length || undefined },
+    { id: "rolls", label: t("Rolls"), count: rollCount || undefined },
     { id: "transfer", label: t("Transfer rolls"), count: list.length || undefined },
     { id: "tickets", label: t("Support"), count: unreadTotal ? t("{n} new", { n: unreadTotal }) : openTickets || undefined, hot: unreadTotal > 0 },
     { id: "profile", label: t("Profile") },
@@ -456,7 +460,7 @@ export default function AccountPage() {
             <div className={own.stats}>
               {installer && stat("installations", t("Installations"), cars.length, pendingInstalls ? t("{n} waiting or sent back", { n: pendingInstalls }) : t("all approved"), rejectedInstalls > 0)}
               {!installer && stat("warranty", t("Warranties"), warranties.length, t("{n} active", { n: warranties.filter(w => w.status === "active").length }))}
-              {stat("rolls", t("Rolls in account"), boxes.length, outgoing.length ? t("{n} transferred out", { n: outgoing.length }) : t("ready to transfer"))}
+              {stat("rolls", t("Rolls in account"), rollCount, outgoing.length ? t("{n} transferred out", { n: outgoing.length }) : t("ready to transfer"))}
               {stat("tickets", t("Support tickets"), tickets.length, unreadTotal ? t("{n} with a new reply", { n: unreadTotal }) : t("{n} open", { n: openTickets }), unreadTotal > 0)}
             </div>
           </section>
@@ -484,6 +488,8 @@ export default function AccountPage() {
           <ActivationFlow key={registerKey} user={user} checked onUser={setUser} initialCode={registerCode} embedded onDone={() => { void loadInstalls().catch(() => undefined); }} />
           <p className={own.muted}>{t("See every vehicle and the warranty of each roll under")} <button type="button" className={styles.linkButton} onClick={() => go("installations")}>{t("Installations")}</button></p>
         </section>}
+
+        {view === "returns" && <ReturnsSection />}
 
         {view === "installations" && <InstallerSection user={user} view="installations" rows={installs} reload={loadInstalls} onRegister={() => go("register")} />}
 

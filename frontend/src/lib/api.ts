@@ -193,12 +193,12 @@ const FarsiStrings = {
   "Enter a valid mobile number.": "شماره موبایل معتبر وارد کنید.", "Enter 1–200 ROLL NOs.": "بین ۱ تا ۲۰۰ ROLL NO وارد کنید.",
   "One of these boxes was changed by someone else. Refresh and try again.": "یکی از این رول‌ها هم‌زمان توسط کاربر دیگری تغییر کرد. صفحه را تازه کنید و دوباره تلاش کنید.",
   // Server messages (products / rolls / tickets / users / email)
-  "Product code already exists.": "این کد محصول از قبل وجود دارد.",
-  "Product name already exists.": "محصولی با این نام از قبل وجود دارد.",
-  "Product code cannot change; delete it and create a new product.": "کد محصول تغییر نمی‌کند؛ آن را حذف و محصول جدید بسازید.",
+  "Product code already exists.": "این مدل از قبل وجود دارد.",
+  "Product code cannot change; delete it and create a new product.": "مدل تغییر نمی‌کند؛ آن را حذف و محصول جدید بسازید.",
+  "This model has rolls in inventory, so its type cannot change.": "این مدل رول در موجودی دارد، پس نوع آن تغییر نمی‌کند.",
+  "Brand is required (maximum 120 characters).": "برند الزامی است (حداکثر ۱۲۰ کاراکتر).",
   "This product has rolls in inventory; delete or void its rolls first.": "این محصول رول در موجودی دارد؛ ابتدا رول‌های آن را حذف یا باطل کنید.",
   "Code must be 1–24 letters, numbers or hyphens.": "کد باید ۱ تا ۲۴ حرف، عدد یا خط تیره باشد.",
-  "Product name is required (maximum 120 characters).": "نام محصول الزامی است (حداکثر ۱۲۰ کاراکتر).",
   "This roll has warranty registrations; it cannot be deleted. Mark it void instead.": "این رول ثبت گارانتی دارد و حذف نمی‌شود؛ آن را باطل کنید.",
   "This roll has carton labels; it cannot be deleted. Mark it void instead.": "این رول برچسب کارتن دارد و حذف نمی‌شود؛ آن را باطل کنید.",
   "Ticket not found.": "تیکت یافت نشد.",
@@ -471,7 +471,7 @@ export function adminUpdateRoll(id: string, data: { qc?: string; status?: string
   return apiFetch(`/api/admin/rolls/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify(data) });
 }
 
-export type RollHistoryEvent = { at: string; kind: "received" | "moved" | "card" | "handover" | "install" | "note"; from?: string | null; to?: string | null; detail?: string | null; deliveredAt?: string | null; by?: string | null; installed?: string | null; status?: string | null };
+export type RollHistoryEvent = { at: string; kind: "received" | "moved" | "card" | "handover" | "install" | "note"; from?: string | null; to?: string | null; detail?: string | null; deliveredAt?: string | null; by?: string | null; installed?: string | null; status?: string | null; approvedBy?: string | null };
 /** The whole journey of a roll (receipt, warehouse moves, carton hand-overs to reps/installers, installs, notes), newest first. */
 export function adminRollHistory(id: string) {
   return apiFetch<{ items: RollHistoryEvent[] }>(`/api/admin/rolls/${encodeURIComponent(id)}/history`);
@@ -694,6 +694,25 @@ export function installerResendPhotos(ref: string, photos: PhotoSet) {
 export function portalApplyPartner(data: { shopName: string; country?: string; city?: string }) {
   return apiFetch<PortalUser>("/api/portal/partner/apply", { method: "POST", body: JSON.stringify(data) });
 }
+/** The customer asks to use their warranty from the inquiry page: the mobile it is registered to, the problem and 1–6 photos. */
+export function openWarrantyClaim(ref: string, phone: string, description: string, photos: PhotoSet) {
+  const form = new FormData();
+  form.append("ref", ref); form.append("phone", phone); form.append("description", description);
+  photos.forEach((blob, i) => form.append("photo", blob, `photo-${i + 1}.jpg`));
+  return apiUpload<{ id: string }>("/api/warranty/claims", form);
+}
+
+/** A customer claim on one of the installer's installations; a return (مرجوعی) has a negative penalty. */
+export interface InstallerReturn {
+  id: string; createdAt: string; description: string; stage: string; decision: string; cause: string; decisionNote?: string | null;
+  make: string; model: string; plate: string; installed: string; penalty: number;
+}
+export interface InstallerScore {
+  approved: number; rejected: number; returns: number; open: number; points: number; tier: string;
+  rules: { perApproved: number; perRejected: number; perReturn: number; tiers: Record<string, number> };
+}
+export function portalReturns() { return apiFetch<{ items: InstallerReturn[]; score: InstallerScore | null }>("/api/portal/returns"); }
+
 export interface InstallerWarranty { warranty: WarrantyPublic; ownerPhoneMasked: string; country: string | null; photos: number; createdAt: string }
 export function portalInstallerWarranties() { return apiFetch<{ warranties: InstallerWarranty[] }>("/api/portal/partner/warranties"); }
 
@@ -752,6 +771,33 @@ export function portalWarrantyPhotos(ref: string) {
 }
 export async function portalPhoto(id: number) {
   const res = await fetch(`${BASE}/api/portal/photos/${id}`, { credentials: "include" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return URL.createObjectURL(await res.blob());
+}
+/** Admin «آمار»: sales (rolls), installations, installer ranking and geography for the filters in `query`. */
+export interface StatsData {
+  range: { from: string; to: string };
+  kpis: { rollsReceived: number; rollsInStock: number; rollsWithPartners: number; rollsUsed: number; installations: number; activeWarranties: number;
+    pendingWarranties: number; rejectedWarranties: number; activationRate: number; installers: number; activeInstallers: number; distributors: number;
+    metersUsed: number; avgMetersPerVehicle: number; vehiclesPerRoll: number; avgInstallsPerInstaller: number; openClaims: number; returns: number };
+  monthly: { month: string; rollsReceived: number; installations: number; meters: number }[];
+  funnel: { step: string; count: number }[];
+  byModel: { model: string; brand?: string | null; installations: number; meters: number; rolls: number }[];
+  byMake: { make: string; installations: number }[];
+  usage: { band: string; vehicles: number }[];
+  installers: { phone: string; name: string; city?: string | null; country?: string | null; installations: number; approved: number; rejected: number; pending: number;
+    claims: number; returns: number; meters: number; rolls: number; last30: number; approvalRate: number; complaintRate: number; score: number; tier: string }[];
+  byCountry: { country: string; installations: number; installers: number; meters: number }[];
+  byCity: { city: string; installations: number; installers: number; meters: number }[];
+  alerts: { kind: string; subject: string; value: number }[];
+  rules: { perApproved: number; perRejected: number; perReturn: number; tiers: Record<string, number> };
+  options: { countries: string[]; models: { code: string; brand: string }[]; installers: { phone: string; name: string }[] };
+}
+export function adminStats(query: string) { return apiFetch<StatsData>(`/api/admin/stats${query ? `?${query}` : ""}`); }
+
+/** A photo the customer attached to a warranty claim (admin cookie, object URL). */
+export async function adminClaimPhoto(id: number) {
+  const res = await fetch(`${BASE}/api/admin/claims/photos/${id}`, { credentials: "include" });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return URL.createObjectURL(await res.blob());
 }

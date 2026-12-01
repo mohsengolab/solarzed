@@ -223,6 +223,8 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
         w.Status = st;
         w.ReviewNote = req.Note;
         w.ReviewedAt = DateTime.UtcNow;
+        // A warranty sent back to "pending" has no reviewer yet.
+        w.ReviewedBy = st == WarrantyStatus.Pending ? null : await StaffName.Of(db, HttpContext?.User);
         w.FilmEnds = null;
         w.InstallEnds = null;
 
@@ -443,11 +445,13 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
             .Select(t => new RollHistoryEvent(t.At, "handover", Party(t.FromHolder, t.FromPhone), Party(t.ToHolder, t.ToPhone),
                 labels.Count > 1 ? $"{t.LabelId}{(t.Note is { } n ? " · " + n : "")}" : t.Note, null, t.Actor)));
 
+        // An installation names the installer, the customer and who approved the warranty (the seller is not repeated:
+        // it is the installer who registered it).
         events.AddRange((await db.WarrantyRegistrations.AsNoTracking().Where(w => w.RollId == roll.Id).ToListAsync(ct))
-            .Select(w => new RollHistoryEvent(w.CreatedAt, "install", Party(w.SellerName, w.SellerPhone), Party(w.Installer, w.InstallerPhone),
+            .Select(w => new RollHistoryEvent(w.CreatedAt, "install", Party(w.Owner, w.Phone), Party(w.Installer, w.InstallerPhone ?? w.SellerPhone),
                 string.Join(" · ", new[] {
                     $"{w.Make} {w.Model}".Trim(), w.Plate, w.UsedLengthM is { } m ? $"{m:0.##} m" : null, SeesCodes ? w.Code : null,
-                }.Where(s => !string.IsNullOrWhiteSpace(s))), null, null, w.Installed, w.Status.ToString().ToLowerInvariant())));
+                }.Where(s => !string.IsNullOrWhiteSpace(s))), null, null, w.Installed, w.Status.ToString().ToLowerInvariant(), w.ReviewedBy)));
 
         // Free-text notes typed when the roll was edited (automatic "status=… qc=…" lines add nothing here).
         foreach (var h in JsonSerializer.Deserialize<List<JsonElement>>(roll.HistoryJson) ?? [])
@@ -736,7 +740,7 @@ public record UpdateRollRequest(string? Status, string? Qc, string? Note, string
     string? TransferInfo = null, DateTime? DeliveredAt = null);
 public record RollLocation(string Kind, int Id, string Name, string? Phone);
 public record RollHistoryEvent(DateTime At, string Kind, string? From, string? To, string? Detail, DateTime? DeliveredAt, string? By,
-    DateOnly? Installed = null, string? Status = null);
+    DateOnly? Installed = null, string? Status = null, string? ApprovedBy = null);
 public record SettingsRequest(DurationsDto? Durations, int? WarrantyCodeLength);
 public record DurationsDto(PeriodDto? Tint, PeriodDto? Ppf);
 public record PeriodDto(int? Film);

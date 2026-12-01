@@ -63,37 +63,38 @@ public class ManagementTests
     }
 
     [Fact]
-    public async Task ProductDuplicateNameIsRejectedOnCreateAndRename()
+    public async Task ProductBrandMayRepeatButTheModelIsUnique()
     {
         using var db = Database(); var api = new ManagementController(db);
         Assert.IsType<OkObjectResult>(await api.Create(Product("1")));
-        // Same name, different code: rejected regardless of case and surrounding spaces.
-        Assert.IsType<ConflictObjectResult>(await api.Create(Product("2") with { Name = "  TEST FILM " }));
-        Assert.IsType<OkObjectResult>(await api.Create(Product("2") with { Name = "Other film" }));
-        Assert.IsType<ConflictObjectResult>(await api.Update("2", Product("2") with { Name = "test film" }));
-        // Re-saving a product under its own name is fine.
-        Assert.IsType<OkObjectResult>(await api.Update("1", Product("1")));
+        // The name is the brand: several models share it. The model (code) is what must be unique.
+        Assert.IsType<OkObjectResult>(await api.Create(Product("2") with { Name = "  TEST FILM " }));
+        Assert.IsType<ConflictObjectResult>(await api.Create(Product("1") with { Name = "Other film" }));
+        Assert.IsType<OkObjectResult>(await api.Update("2", Product("2") with { Name = "Test film" }));
         Assert.Equal(2, await db.Products.CountAsync());
-        Assert.Equal("Other film", (await db.Products.FindAsync("2"))!.Name);
     }
 
     [Fact]
-    public async Task ProductUpdateChangesTheNameOnly()
+    public async Task ProductUpdateChangesEveryFieldButTheModel()
     {
         using var db = Database(); var api = new ManagementController(db);
         await api.Create(Product());
-        // A rename request that also "tries" to change type, series and description only renames.
         Assert.IsType<OkObjectResult>(await api.Update("1001", Product() with
         {
-            Name = "Renamed film", Type = "ppf", Series = "other series", Description = "changed",
+            Name = "Renamed film", Type = "ppf", Series = "other series", Description = "changed", Vlt = 35,
         }));
         var product = await db.Products.SingleAsync();
         Assert.Equal("Renamed film", product.Name);
-        Assert.Equal(WarrantyType.Tint, product.Type);
-        Assert.Equal("Test series", product.Series);
-        Assert.Equal("Description", product.Description);
-        // The code itself is immutable: delete it and create a new product instead.
-        Assert.IsType<BadRequestObjectResult>(await api.Update("1001", Product("1002")));
+        Assert.Equal(WarrantyType.Ppf, product.Type);
+        Assert.Equal("other series", product.Series);
+        Assert.Equal("changed", product.Description);
+        Assert.Equal(35, product.Vlt);
+        // Once rolls of the model exist its type is fixed.
+        db.Rolls.Add(new Roll { Id = "TEST-ROLL", ModelCode = "1001", Type = WarrantyType.Ppf, Batch = "B", Supplier = "S" });
+        await db.SaveChangesAsync();
+        Assert.IsType<ConflictObjectResult>(await api.Update("1001", Product() with { Type = "tint" }));
+        // The model itself is immutable: delete it and create a new product instead.
+        Assert.IsType<BadRequestObjectResult>(await api.Update("1001", Product("1002") with { Type = "ppf" }));
         Assert.IsType<NotFoundResult>(await api.Update("9999", Product()));
     }
 

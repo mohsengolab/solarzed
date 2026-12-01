@@ -64,7 +64,7 @@ public class PermissionsTests
         Assert.DoesNotContain("customers.view", admin);
         Assert.DoesNotContain("rolls.delete", admin);
         Assert.DoesNotContain("codes.view", admin);
-        Assert.Equal(["labels.transfer", "labels.view", "review.edit", "review.view"], Permissions.Defaults("counter").Order());
+        Assert.Equal(["claims.edit", "claims.view", "labels.transfer", "labels.view", "review.edit", "review.view"], Permissions.Defaults("counter").Order());
     }
 
     [Fact]

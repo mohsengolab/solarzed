@@ -45,7 +45,7 @@ public class ReviewController(AppDbContext db, IDataProtectionProvider? protecti
                 areas = JsonSerializer.Deserialize<string[]>(w.AreasJson) ?? [],
                 glassSizes = w.GlassSizesJson != null ? JsonSerializer.Deserialize<Dictionary<string, GlassSize>>(w.GlassSizesJson) : null,
                 flags = JsonSerializer.Deserialize<string[]>(w.FlagsJson) ?? [],
-                w.ReviewNote, w.CreatedAt, w.ReviewedAt, w.CardSentAt,
+                w.ReviewNote, w.CreatedAt, w.ReviewedAt, w.ReviewedBy, w.CardSentAt,
                 photos = photos.GetValueOrDefault(w.Code)?.Select(p => new { p.Id, p.Kind, p.CreatedAt }) ?? [],
             }),
         });
@@ -86,6 +86,7 @@ public class ReviewController(AppDbContext db, IDataProtectionProvider? protecti
         var before = w.Status;
         w.Status = req.Approve ? WarrantyStatus.Active : WarrantyStatus.Rejected;
         w.ReviewedAt = DateTime.UtcNow;
+        w.ReviewedBy = await StaffName.Of(db, User, ct);
         w.ReviewNote = note.Length > 0 ? note : "Installation photos approved by the counter.";
         AuditLog.Add(db, AuditLog.Actor(User), "warranty", w.Code, req.Approve ? "photosApproved" : "photosRejected",
             AuditLog.Diff(("status", before, w.Status)), note.Length > 0 ? note : null);

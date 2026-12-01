@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, FormEvent } from "react";
 import Link from "next/link";
 import { inspectBox, completeActivation, installerActivation, ActivationInfo, PortalUser, ActivationResult, PhotoSet, MIN_PHOTOS } from "@/lib/api";
 import PhotoPicker, { photosComplete } from "@/components/PhotoPicker";
@@ -65,6 +65,13 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
   const [usedLength, setUsedLength] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Problems with the selected windows / panels or the film used show right at the area picker, where the user looks.
+  const [areaError, setAreaError] = useState("");
+  const areaRef = useRef<HTMLFieldSetElement>(null);
+  const showAreaError = (message: string) => {
+    setAreaError(message); setError("");
+    requestAnimationFrame(() => areaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
+  };
   const [result, setResult] = useState<ActivationResult | null>(null);
   // Approved installer partners register for the customer's mobile, with photos; the counter then reviews them.
   const installer = user?.partner === "approved";
@@ -89,14 +96,15 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
   }, [checked, initialCode, open]);
 
   function reset(keepRoll: boolean) {
-    setResult(null); setForm(initial); setAreas(info?.type === "tint" ? DEFAULT_WINDOWS : []); setUsedLength(""); setCustomerPhone(""); setCustomerEmail(""); setPhotos([]); setError("");
+    setResult(null); setForm(initial); setAreas(info?.type === "tint" ? DEFAULT_WINDOWS : []); setUsedLength(""); setCustomerPhone(""); setCustomerEmail(""); setPhotos([]); setError(""); setAreaError("");
     if (!keepRoll) { setInfo(null); setToken(""); setTyped(""); }
   }
 
   async function activate(event: FormEvent) {
     event.preventDefault(); if (!info || !user) return;
-    if (!areas.length) { setError(t("Select the installed windows or protected panels.")); return; }
-    if (info.type === "tint") { const problem = filmLengthProblem(areas, usedLength, info.widthCm, t); if (problem) { setError(problem); return; } }
+    if (!areas.length) { showAreaError(t("Select the installed windows or protected panels.")); return; }
+    if (info.type === "tint") { const problem = filmLengthProblem(areas, usedLength, info.widthCm, t); if (problem) { showAreaError(problem); return; } }
+    setAreaError("");
     if (installer && !isValidMobile(customerPhone, customerCountry)) { setError(t("Enter the customer's mobile number.")); return; }
     if (installer && customerEmail.trim() && !/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,63}$/.test(customerEmail.trim())) { setError(t("Enter a valid email address.")); return; }
     if (installer && !photosComplete(photos)) { setError(t("Add at least {n} photos taken after the installation.", { n: MIN_PHOTOS })); return; }
@@ -177,8 +185,10 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
         {installer && <p />}
         <div className={styles.grid}>{fields.filter(([key]) => !(installer && key === "installer")).map(([key, label, max]) => <label key={key}>{installer && key === "owner" ? t("Customer full name") : key === "invoiceNumber" ? t("Invoice number (optional)") : t(label)}<input required={key !== "invoiceNumber"} maxLength={max} value={form[key]} type={key === "installed" ? "date" : "text"} autoComplete={key === "owner" ? "name" : "off"} onChange={event => setForm(value => ({ ...value, [key]: event.target.value }))} /></label>)}
           {installer && <label>{t("Customer email (optional)")}<input type="email" dir="ltr" maxLength={254} autoComplete="off" spellCheck={false} value={customerEmail} onChange={event => setCustomerEmail(event.target.value)} /></label>}</div>
-        <label className={styles.meters}>{info.type === "tint" ? t("Film used (m)") : t("Film used (m, optional)")}<input required={info.type === "tint"} type="number" inputMode="decimal" min={0.01} step="0.01" value={usedLength} onChange={event => setUsedLength(event.target.value)} /></label>
-        <fieldset><legend>{info.type === "tint" ? t("Installed windows") : t("Protected panels")}</legend>{info.type === "tint" ? <CarWindows value={areas} onChange={next => { setAreas(next); setError(""); }} rollWidthCm={info.widthCm} /> : <div className={styles.areas}>{panels.map(area => <label key={area}><input type="checkbox" checked={areas.includes(area)} onChange={event => setAreas(current => event.target.checked ? [...current, area] : current.filter(item => item !== area))} />{t(PANEL_LABELS[area] ?? area.replaceAll("-", " "))}</label>)}</div>}</fieldset>
+        <label className={styles.meters}>{info.type === "tint" ? t("Film used (m)") : t("Film used (m, optional)")}<input required={info.type === "tint"} type="number" inputMode="decimal" min={0.01} step="0.01" value={usedLength} onChange={event => { setUsedLength(event.target.value); setAreaError(""); }} /></label>
+        <fieldset ref={areaRef} style={{ scrollMarginTop: 90 }}><legend>{info.type === "tint" ? t("Installed windows") : t("Protected panels")}</legend>
+          {areaError && <p role="alert" className={styles.error} style={{ marginTop: 0 }}>{areaError}</p>}
+          {info.type === "tint" ? <CarWindows value={areas} onChange={next => { setAreas(next); setError(""); setAreaError(""); }} rollWidthCm={info.widthCm} /> : <div className={styles.areas}>{panels.map(area => <label key={area}><input type="checkbox" checked={areas.includes(area)} onChange={event => { setAreaError(""); setAreas(current => event.target.checked ? [...current, area] : current.filter(item => item !== area)); }} />{t(PANEL_LABELS[area] ?? area.replaceAll("-", " "))}</label>)}</div>}</fieldset>
         {installer && <PhotoPicker value={photos} onChange={setPhotos} disabled={busy} />}
         {error && <p role="alert" className={styles.error}>{error}</p>}
         <button className={styles.button} type="submit" disabled={busy || !info.released}>{busy ? (installer ? t("Uploading…") : t("Checking…")) : installer ? t("Send for review") : t("Check & register warranty")}</button>

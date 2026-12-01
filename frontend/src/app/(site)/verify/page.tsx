@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, FormEvent } from "react";
 import Link from "next/link";
 import { verifyRollNo, RollVerification } from "@/lib/api";
 import ScanButton from "@/components/ScanButton";
+import { SPEC_NAMES } from "@/components/FilmSpecs";
 import { type T } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
 import styles from "../warranty/warranty.module.css";
@@ -19,15 +20,17 @@ const keep = (t: T, rows: [string, unknown][]): Row[] => rows.filter(([, v]) => 
 /** The film's datasheet as entered for the product, plus the roll's size. */
 function specs(t: T, r: RollVerification): Row[] {
   return keep(t, [
-    ["Product", r.product],
-    ["Model code", r.productCode !== r.product ? r.productCode : null],
+    // The product name is its brand; the numeric product code is the model.
+    ["Brand", r.product],
+    ["Model", r.productCode !== r.product ? r.productCode : null],
     ["Series", r.series],
     ["Type", r.type === "ppf" ? t("Paint protection film") : t("Window film")],
     ["Thickness", has(r.thicknessMil) ? `${Number(r.thicknessMil)} mil` : null],
-    ["Visible light (VLT)", has(r.vlt) ? `${r.vlt}%` : null],
-    ["IR rejection", has(r.irr) ? `${r.irr}%` : null],
-    ["UV rejection", has(r.uv) ? `${r.uv}%` : null],
-    ["Total solar energy rejected (TSER)", has(r.tser) ? `${r.tser}%` : null],
+    // Film terms stay in Latin, spelled out in full, in every language.
+    [SPEC_NAMES.vlt, has(r.vlt) ? `${r.vlt}%` : null],
+    [SPEC_NAMES.irr, has(r.irr) ? `${r.irr}%` : null],
+    [SPEC_NAMES.uvr, has(r.uv) ? `${r.uv}%` : null],
+    [SPEC_NAMES.tser, has(r.tser) ? `${r.tser}%` : null],
     ["Roll width", has(r.widthCm) ? t("{n} cm", { n: Number(r.widthCm) }) : null],
     ["Roll length", has(r.lengthM) ? t("{n} m", { n: Number(r.lengthM) }) : null],
     ["Film warranty", has(r.filmYears) && r.filmYears! > 0 ? years(t, r.filmYears!) : null],
@@ -54,6 +57,8 @@ function Result({ r }: { r: RollVerification }) {
   const color = r.genuine ? GOOD : BAD;
   return (
     <div className={styles.certificate}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className={styles.certLogo} src="/assets/solarzed-original.png" width={150} height={30} alt="SOLARZED" />
       <div className={styles.certHeader}>
         <span className={styles.certCode} dir="ltr">ROLL NO {r.rollNo}</span>
         <span className={styles.certBadge} style={{ background: color + "22", color, border: `1px solid ${color}55` }}>
@@ -122,7 +127,7 @@ export default function VerifyPage() {
             <input id="verify-roll" value={q} onChange={e => setQ(e.target.value.toUpperCase())} required maxLength={80}
               autoComplete="off" spellCheck={false} autoCapitalize="characters" dir="ltr" placeholder={t("ROLL NO (e.g. {example})", { example: "CPT30614374" })} />
             <button type="submit" disabled={loading}>{loading ? t("Checking…") : t("Check")}</button>
-            <ScanButton label={t("Scan barcode / QR")} disabled={loading} onScan={text => { setQ(text.trim().toUpperCase()); void check(text); }} />
+            <ScanButton label="Scan ROLL NO QR" disabled={loading} onScan={text => { setQ(text.trim().toUpperCase()); void check(text); }} />
             <p className={styles.helpText}>
               {t("Enter the ROLL NO printed under the barcode on the carton, or scan the barcode or the QR on the warranty card. To look up an installed warranty, use Check warranty.")}{" "}
               <Link href="/warranty">{t("Check warranty")}</Link>

@@ -94,4 +94,8 @@ public class WarrantyRegistration
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ReviewedAt { get; set; }
+
+    // Name of the staff member (counter / operator) who approved or rejected the warranty; their display name when set.
+    [MaxLength(100)]
+    public string? ReviewedBy { get; set; }
 }

@@ -1,0 +1,27 @@
+.score { display: grid; grid-template-columns: minmax(150px, 200px) 1fr; gap: 16px; margin: 0 0 22px; }
+@media (max-width: 640px) { .score { grid-template-columns: 1fr; } }
+.points {
+  display: grid; place-content: center; text-align: center; gap: 4px; padding: 18px; border-radius: 16px;
+  background: linear-gradient(135deg, #8a6416, #e9c766 40%, #d7a93a 70%, #9c7420); color: #3b2a05;
+}
+.points[data-tier="bronze"] { background: linear-gradient(135deg, #6e3b17, #c98a55 50%, #8a4f22); color: #fff3e6; }
+.points[data-tier="silver"] { background: linear-gradient(135deg, #6f7a86, #e3e8ee 50%, #9aa5b1); color: #17202b; }
+.points[data-tier="platinum"] { background: linear-gradient(135deg, #4b5563, #f1f5f9 50%, #94a3b8); color: #0f172a; }
+.points[data-tier="diamond"] { background: linear-gradient(135deg, #0e7490, #a5f3fc 50%, #1fc3cf); color: #062a33; }
+.points small { font-size: 12px; font-weight: 700; opacity: .8; }
+.points b { font-size: 34px; line-height: 1.1; }
+.points span { font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 0; }
+.facts div { padding: 12px 14px; border-radius: 12px; border: 1px solid rgb(var(--sz-tint) / 0.14); background: rgb(var(--sz-tint) / 0.03); }
+.facts dt { font-size: 12px; color: var(--sz-fg-3); }
+.facts dd { margin: 4px 0 0; font-size: 18px; font-weight: 800; color: var(--sz-fg); }
+.facts small { font-size: 11px; font-weight: 600; color: var(--sz-fg-3); }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.item { display: grid; gap: 6px; padding: 14px 16px; border-radius: 12px; border: 1px solid rgb(var(--sz-tint) / 0.14); }
+.item[data-penalty] { border-color: #ef444466; background: #ef44440d; }
+.item p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--sz-fg-2); }
+.item small { font-size: 12px; color: var(--sz-fg-3); }
+.head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; }
+.badge { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #1fc3cf1f; color: var(--sz-accent-fg); }
+.badgeBad { font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #ef444426; color: var(--sz-red); }
+.note { font-style: italic; }

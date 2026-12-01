@@ -24,7 +24,7 @@ public class ClaimsController(AppDbContext db, Microsoft.AspNetCore.DataProtecti
 
     object Row(WarrantyClaim c, DateTime now) => new
     {
-        c.Id, WarrantyCode = Code(c.WarrantyCode), WarrantyRef = Confidential.Ref(c.WarrantyCode, protection), c.Channel, c.Description, c.RequiredDocuments, c.Stage, c.Cause, c.Decision, c.DecisionNote,
+        c.Id, WarrantyCode = Code(c.WarrantyCode), WarrantyRef = Confidential.Ref(c.WarrantyCode, protection), c.Channel, c.Description, c.ContactPhone, c.RequiredDocuments, c.Stage, c.Cause, c.Decision, c.DecisionNote,
         c.Remedy, c.RemedyNote, c.LaborCost, c.PartsCost, c.OtherCost,
         TotalCost = (c.LaborCost ?? 0) + (c.PartsCost ?? 0) + (c.OtherCost ?? 0),
         c.CreatedAt, c.CreatedBy, c.AcknowledgedAt, c.InitialReviewedAt, c.DocumentsCompleteAt, c.DecidedAt, c.ClosedAt, c.UpdatedAt, c.Revision,
@@ -75,12 +75,23 @@ public class ClaimsController(AppDbContext db, Microsoft.AspNetCore.DataProtecti
         var roll = w.RollId == null ? null : await db.Rolls.AsNoTracking().Where(r => r.Id == w.RollId)
             .Select(r => new { Id = SeesCodes ? r.Id : null, r.ModelCode, r.Batch, r.Supplier }).FirstOrDefaultAsync(ct);
         var history = await History("claim", c.Id, ct);
+        var photos = await db.ClaimPhotos.AsNoTracking().Where(p => p.ClaimId == c.Id).OrderBy(p => p.Id).Select(p => new { p.Id, p.CreatedAt }).ToListAsync(ct);
         return Ok(new
         {
-            claim = Row(c, DateTime.UtcNow),
-            warranty = new { Code = Code(w.Code), Ref = Confidential.Ref(w.Code, protection), w.Type, w.Status, w.Owner, w.Phone, w.Make, w.Model, w.Vin, w.Plate, w.Installed, w.FilmEnds, w.InstallEnds, w.Installer, w.SellerName, w.FilmSerial },
+            claim = Row(c, DateTime.UtcNow), photos,
+            warranty = new { Code = Code(w.Code), Ref = Confidential.Ref(w.Code, protection), w.Type, w.Status, w.Owner, w.Phone, w.Make, w.Model, w.Vin, w.Plate, w.Installed, w.FilmEnds, w.InstallEnds, w.Installer, w.InstallerPhone, w.SellerName, w.FilmSerial, w.ReviewedBy },
             roll, history,
         });
+    }
+
+    /// <summary>A photo the customer attached to a claim.</summary>
+    [HttpGet("claims/photos/{id:long}"), Perm("claims.view")]
+    public async Task<IActionResult> ClaimPhoto(long id, CancellationToken ct)
+    {
+        var photo = await db.ClaimPhotos.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (photo == null) return NotFound();
+        Response.Headers.CacheControl = "private, max-age=600";
+        return File(photo.Data, photo.ContentType);
     }
 
     [HttpPost("claims"), Perm("claims.edit")]
