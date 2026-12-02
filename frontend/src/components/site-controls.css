@@ -88,4 +88,14 @@ body:has(.sz-corner)::before {
 }
 html[data-theme="light"] body:has(.sz-corner)::before { background: var(--sz-bg, #f4f8fb); border-bottom-color: rgb(11 29 58 / 0.1); }
 
+/*
+ * Home page: no band. The bar sits over the hero image in the top-right corner and scrolls away with it; the floating
+ * header starts just under it and moves up to the top once the page scrolls (HomeMotion sets .is-scrolled).
+ */
+body:has(.sv-home) { border-top: 0; }
+body:has(.sv-home)::before { content: none; }
+body:has(.sv-home) .sz-corner { position: absolute; }
+body:has(.sv-home) .sv-home .sv-header { top: var(--sz-bar); transition: top .35s, background .35s, box-shadow .35s, border-color .35s; }
+body:has(.sv-home) .sv-home .sv-header.is-scrolled { top: 8px; }
+
 @media print { .sz-corner, body:has(.sz-corner)::before { display: none; } body:has(.sz-corner) { border-top: 0; } }
