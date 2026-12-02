@@ -63,6 +63,12 @@
   background: var(--sz-navy-deep);
 }
 
+@media print {
+  .app { display: block; background: white; }
+  .app > aside { display: none !important; }
+  .app > main { margin: 0 !important; padding: 0 !important; width: 100%; }
+}
+
 /* ── Sidebar ──────────────────────────────────────────────────────────────── */
 
 .side {

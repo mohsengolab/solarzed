@@ -99,3 +99,42 @@ use ports 3100/5100 and the separate `SolarzedBrowserTests` database. Set
 Coverage durations are configured in Admin → Settings, with separate film and
 installation periods for tint and PPF. No business duration is selected by
 default. Changes are applied when activating a warranty, not retroactively.
+
+## Management analytics
+
+Open Admin → آمار (`/admin#stats`). The six views cover the executive overview,
+roll distribution, vehicle installations and film usage, installer performance,
+geography, and current inventory/data quality. Global filters support multiple
+selections, dependent cities/vehicle models, custom comparison periods, and
+browser-local saved views with configurable overview widgets. Installer profiles
+compare peers in the same city or another selected installer. Excel reports allow
+column selection; the print button uses the browser's print/save-as-PDF dialog.
+
+`GET /api/admin/stats` counts distinct roll IDs for rolls and separate warranty
+registrations for vehicles. A delivery is a real BoxTransfer with a destination
+phone, excluding activation marker batches (`ACT-`). Repeat handovers count once
+per roll in period totals; event counts and per-recipient counts are separate.
+A handover is not evidence of a sale, payment, revenue, or an official distributor
+relationship. Those records, marketing attribution and customer ratings are not
+present in the current data model and are explicitly unavailable in the UI.
+
+Installation dates filter installations; event dates filter receipts and
+deliveries. Inventory uses current holders and all-time consumption, independent
+of the installation period. Warranty/partner status and claims are current state
+on the selected installation cohort, not reconstructed historical snapshots.
+Funnel steps are nested sets of rolls received in the period with recorded,
+chronological receipt/card/delivery/installation events through the range end.
+Monthly buckets use Gregorian calendar months with Persian display labels.
+Map markers use saved installer coordinates; no guessed locations are generated.
+
+Analytics verification (no production database or real SMS):
+
+```powershell
+dotnet test backend/Solarzed.Api.Tests -c Release --no-restore --filter FullyQualifiedName~StatsTests
+# In frontend (use npm run test:stats when npm is on PATH):
+node node_modules/@playwright/test/cli.js test --config playwright.stats.config.ts
+```
+
+The isolated browser suite uses API fixtures on port 3110; aggregation and
+filter semantics are independently covered by the backend tests. Screenshots
+and failure traces are written to `frontend/test-results/stats/`.

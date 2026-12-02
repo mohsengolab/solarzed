@@ -60,7 +60,9 @@
     ".next-hidecode/types/**/*.ts",
     ".next-hidecode/dev/types/**/*.ts",
     ".next-rolldetail/types/**/*.ts",
-    ".next-rolldetail/dev/types/**/*.ts"
+    ".next-rolldetail/dev/types/**/*.ts",
+    ".next-stats/types/**/*.ts",
+    ".next-stats/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

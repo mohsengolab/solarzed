@@ -787,22 +787,33 @@ export async function portalPhoto(id: number) {
 }
 /** Admin «آمار»: sales (rolls), installations, installer ranking and geography for the filters in `query`. */
 export interface StatsData {
+  generatedAt: string;
   range: { from: string; to: string };
+  comparison: { from: string; to: string; kpis: Partial<StatsData["kpis"]> };
   kpis: { rollsReceived: number; rollsInStock: number; rollsWithPartners: number; rollsUsed: number; installations: number; activeWarranties: number;
     pendingWarranties: number; rejectedWarranties: number; activationRate: number; installers: number; activeInstallers: number; distributors: number;
-    metersUsed: number; avgMetersPerVehicle: number; vehiclesPerRoll: number; avgInstallsPerInstaller: number; openClaims: number; returns: number };
-  monthly: { month: string; rollsReceived: number; installations: number; meters: number }[];
+    metersUsed: number; avgMetersPerVehicle: number; vehiclesPerRoll: number; avgInstallsPerInstaller: number; openClaims: number; returns: number;
+    rollsDelivered: number; deliveryOrders: number; transferEvents: number; pendingInstallation: number; installationRate: number;
+    avgRollsPerInstaller: number; customers: number; newCustomers: number; complaintRate: number };
+  monthly: { month: string; rollsReceived: number; rollsDelivered: number; rollsUsed: number; installations: number; activeWarranties: number; meters: number }[];
   funnel: { step: string; count: number }[];
-  byModel: { model: string; brand?: string | null; installations: number; meters: number; rolls: number }[];
+  byModel: { model: string; brand?: string | null; installations: number; meters: number; rolls: number; delivered: number; inStock: number; withPartners: number; remainingMeters: number; unknownLengths: number }[];
   byMake: { make: string; installations: number }[];
+  byVehicle: { make: string; model: string; installations: number; meters: number }[];
   usage: { band: string; vehicles: number }[];
   installers: { phone: string; name: string; city?: string | null; country?: string | null; installations: number; approved: number; rejected: number; pending: number;
-    claims: number; returns: number; meters: number; rolls: number; last30: number; approvalRate: number; complaintRate: number; score: number; tier: string }[];
-  byCountry: { country: string; installations: number; installers: number; meters: number }[];
-  byCity: { city: string; installations: number; installers: number; meters: number }[];
+    claims: number; returns: number; meters: number; rolls: number; last30: number; approvalRate: number; complaintRate: number; score: number; tier: string;
+    address?: string | null; joinedAt?: string | null; status: string; latitude?: number | null; longitude?: number | null; customers: number; monthly: { month: string; installations: number }[] }[];
+  distributors: { phone: string; name: string; country: string; city: string; kind: string; rolls: number; orders: number; installations: number; currentRolls: number; lastDelivery: string }[];
+  byCountry: { country: string; installations: number; installers: number; meters: number; delivered: number }[];
+  byCity: { country: string; city: string; installations: number; installers: number; meters: number; delivered: number }[];
   alerts: { kind: string; subject: string; value: number }[];
+  activity: { kind: string; at: string; subject: string; detail: string; reference: string }[];
+  inventory: { partlyUsed: number; heldByStaff: number; voidRolls: number; remainingMeters: number; unknownLengths: number };
+  dataQuality: { missingMeters: number; missingRoll: number; missingInstaller: number; mappedInstallers: number };
   rules: { perApproved: number; perRejected: number; perReturn: number; tiers: Record<string, number> };
-  options: { countries: string[]; models: { code: string; brand: string }[]; installers: { phone: string; name: string }[] };
+  options: { countries: string[]; cities: { country: string; city: string }[]; models: { code: string; brand: string }[];
+    installers: { phone: string; name: string }[]; distributors: { phone: string; name: string }[]; batches: string[]; makes: string[]; vehicles: { make: string; model: string }[] };
 }
 export function adminStats(query: string) { return apiFetch<StatsData>(`/api/admin/stats${query ? `?${query}` : ""}`); }
 

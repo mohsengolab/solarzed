@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests",
-  testIgnore: "**/i18n.spec.ts",
+  testIgnore: ["**/i18n.spec.ts", "**/stats.spec.ts"],
   workers: 1,
   timeout: 300_000,
   expect: { timeout: 15_000 },

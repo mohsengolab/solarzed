@@ -52,3 +52,4 @@ next-env.d.ts
 /.next-lang/
 
 /.next-i18n/
+/.next-stats/

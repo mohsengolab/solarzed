@@ -1,207 +1,131 @@
 "use client";
-
 import { useEffect, useMemo, useState } from "react";
 import { adminStats, type StatsData, fa } from "@/lib/api";
-import { formatPhone } from "@/lib/countries";
-import { errorText, downloadExcel } from "./AdminKit";
+import { errorText } from "./AdminKit";
+import { date, EMPTY, type Filters, InstallerDialog, MultiFilter, n, split, type Tab, TABS, validFilters } from "./StatsKit";
+import StatsViews from "./StatsViews";
+import StatsExport from "./StatsExport";
 import s from "./admin.module.css";
 import c from "./stats.module.css";
 
-const n = (v: number) => v.toLocaleString("fa-IR");
-const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("fa-IR", { month: "short", year: "numeric" });
-const TIERS: Record<string, string> = { bronze: "برنز", silver: "نقره", gold: "طلا", platinum: "پلاتین", diamond: "الماس" };
-const FUNNEL: Record<string, string> = { received: "وارد انبار شده", cardIssued: "کارت گارانتی صادر شده", handedOver: "تحویل نماینده / نصاب", installed: "مصرف در نصب", activeWarranty: "دارای گارانتی فعال" };
-type Tab = "sales" | "products" | "installers" | "geo";
-const TABS: [Tab, string][] = [["sales", "فروش و نصب"], ["products", "محصولات و خودروها"], ["installers", "نصاب‌ها (رتبه و امتیاز)"], ["geo", "جغرافیا"]];
-const EMPTY = { from: "", to: "", country: "", model: "", installer: "" };
-
-/** Horizontal bars, one hue, value written beside each bar: magnitude lists (models, makes, cities). */
-function Bars({ rows, unit }: { rows: { label: string; value: number; sub?: string }[]; unit?: string }) {
-  const max = Math.max(1, ...rows.map(r => r.value));
-  if (!rows.length) return <p className={s.empty}>داده‌ای در این بازه نیست.</p>;
-  return <ul className={c.bars}>{rows.map(r => <li key={r.label} title={`${r.label}: ${n(r.value)}${unit ? ` ${unit}` : ""}`}>
-    <span className={c.barLabel}><bdi>{r.label}</bdi>{r.sub && <small>{r.sub}</small>}</span>
-    <span className={c.barTrack}><span className={c.barFill} style={{ width: `${(r.value / max) * 100}%` }} /></span>
-    <b className={c.barValue}>{n(r.value)}{unit && <small> {unit}</small>}</b>
-  </li>)}</ul>;
-}
-
-/** Monthly rolls received vs installations: grouped columns on one axis, with a hover tooltip and a table view. */
-function Monthly({ rows }: { rows: StatsData["monthly"] }) {
-  const [hover, setHover] = useState<number | null>(null);
-  const [table, setTable] = useState(false);
-  const max = Math.max(1, ...rows.flatMap(r => [r.rollsReceived, r.installations]));
-  const ticks = [0, Math.ceil(max / 2), max];
-  return <div className={s.card}>
-    <div className={c.chartHead}>
-      <h2>رول دریافت‌شده در برابر نصب (ماهانه)</h2>
-      <div className={c.legend}>
-        <span><i className={c.swRolls} />رول دریافت‌شده</span>
-        <span><i className={c.swInstalls} />نصب (خودرو)</span>
-        <button type="button" className={s.ghost} onClick={() => setTable(v => !v)}>{table ? "نمودار" : "جدول"}</button>
-      </div>
-    </div>
-    <p className={c.note}>هر رول ممکن است روی چند خودرو مصرف شود؛ تعداد رول و تعداد نصب دو شاخص جدا هستند.</p>
-    {table ? <table className={s.table}><thead><tr><th>ماه</th><th>رول دریافت‌شده</th><th>نصب</th><th>متراژ مصرفی</th></tr></thead>
-      <tbody>{rows.map(r => <tr key={r.month}><td>{monthName(r.month)}</td><td>{n(r.rollsReceived)}</td><td>{n(r.installations)}</td><td>{n(r.meters)} متر</td></tr>)}</tbody></table>
-    : <div className={c.plot} onMouseLeave={() => setHover(null)}>
-      <div className={c.axis}>{[...ticks].reverse().map(t => <span key={t}>{n(t)}</span>)}</div>
-      <div className={c.cols}>
-        {ticks.map(t => <span key={t} className={c.grid} style={{ bottom: `${(t / max) * 100}%` }} />)}
-        {rows.map((r, i) => <div key={r.month} className={c.col} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={0}
-          aria-label={`${monthName(r.month)}: ${n(r.rollsReceived)} رول، ${n(r.installations)} نصب`}>
-          <div className={c.pair}>
-            <span className={c.rolls} style={{ height: `${(r.rollsReceived / max) * 100}%` }} />
-            <span className={c.installs} style={{ height: `${(r.installations / max) * 100}%` }} />
-          </div>
-          <small>{monthName(r.month)}</small>
-          {hover === i && <div className={c.tip} role="tooltip">
-            <b>{monthName(r.month)}</b>
-            <span><i className={c.swRolls} />رول دریافت‌شده: {n(r.rollsReceived)}</span>
-            <span><i className={c.swInstalls} />نصب: {n(r.installations)}</span>
-            <span>متراژ مصرفی: {n(r.meters)} متر</span>
-          </div>}
-        </div>)}
-      </div>
-    </div>}
-  </div>;
-}
+type Saved = { name: string; filters: Filters; tab: Tab; widgets: string[] };
+const STORAGE = "solarzed.stats.views.v1";
+const WIDGETS = ["روند ماهانه", "چرخه رول", "محصولات", "نصابان برتر", "جغرافیا", "فعالیت‌ها"];
+const options = (values: string[]) => [...new Set(values)].filter(Boolean).map(value => ({ value, label: value }));
 
 export default function StatsPanel() {
-  const [f, setF] = useState(EMPTY);
-  const [data, setData] = useState<StatsData | null>(null);
+  const [f, setF] = useState<Filters>({ ...EMPTY });
+  const [result, setResult] = useState<{ query: string; data: StatsData } | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<Tab>("sales");
-  const query = useMemo(() => new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString(), [f]);
+  const [reload, setReload] = useState(0);
+  const [live, setLive] = useState(false);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [saved, setSaved] = useState<Saved[]>([]);
+  const [name, setName] = useState("");
+  const [message, setMessage] = useState("");
+  const [widgets, setWidgets] = useState(WIDGETS);
+  const [installer, setInstaller] = useState("");
+  const query = useMemo(() => new URLSearchParams(Object.entries(f).filter(([, value]) => value)).toString(), [f]);
+  const validation = f.from && f.to && f.from > f.to ? "تاریخ شروع باید قبل از تاریخ پایان باشد."
+    : Boolean(f.compareFrom) !== Boolean(f.compareTo) ? "برای مقایسه سفارشی، هر دو تاریخ را انتخاب کنید."
+    : f.compareFrom && f.compareTo && f.compareFrom > f.compareTo ? "بازه مقایسه معتبر نیست." : "";
 
   useEffect(() => {
-    let alive = true;
-    Promise.resolve().then(() => { if (alive) setLoading(true); });
-    adminStats(query).then(d => { if (alive) { setData(d); setError(""); } })
-      .catch(e => { if (alive) setError(fa(errorText(e))); })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
-  }, [query]);
-
-  const set = (k: keyof typeof EMPTY) => (e: { target: { value: string } }) => setF(p => ({ ...p, [k]: e.target.value }));
-  const k = data?.kpis;
-  const active = Object.values(f).filter(Boolean).length;
-
-  return <section>
-    <header className={s.panelHead}>
-      <div><span className={s.eyebrow}>آمار</span><h1>داشبورد فروش، نصب و نصاب‌ها</h1></div>
-      {data && <span className={c.range}>بازه: {new Date(data.range.from).toLocaleDateString("fa-IR")} تا {new Date(data.range.to).toLocaleDateString("fa-IR")}</span>}
+    try {
+      const raw: unknown = JSON.parse(localStorage.getItem(STORAGE) || "[]");
+      if (Array.isArray(raw)) setSaved(raw.slice(0, 20).flatMap(v => {
+        if (!v || typeof v.name !== "string" || !TABS.some(([t]) => t === v.tab)) return [];
+        const filters = validFilters(v.filters);
+        return filters ? [{ name: v.name.slice(0, 60), filters, tab: v.tab, widgets: Array.isArray(v.widgets) ? [...new Set<string>(v.widgets.filter((x: unknown) => typeof x === "string" && WIDGETS.includes(x)))] : WIDGETS }] : [];
+      }));
+    } catch { /* Browser storage is optional. */ }
+  }, []);
+  useEffect(() => {
+    let current = true;
+    const timer = setTimeout(() => {
+      if (validation) { setLoading(false); return; }
+      setLoading(true);
+      adminStats(query).then(data => { if (current) { setResult({ query, data }); setError(""); } })
+        .catch(e => { if (current) setError(fa(errorText(e))); })
+        .finally(() => { if (current) setLoading(false); });
+    }, 250);
+    return () => { current = false; clearTimeout(timer); };
+  }, [query, reload, validation]);
+  useEffect(() => {
+    if (!live) return;
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") setReload(v => v + 1); }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [live]);
+  const data = result?.data, o = data?.options;
+  const stale = result?.query !== query || Boolean(validation);
+  const disabled = !data || stale || loading || Boolean(error);
+  const selected = data?.installers.find(i => i.phone === installer);
+  const set = (key: keyof Filters, value: string) => {
+    setF(previous => ({ ...previous, [key]: value, ...(key === "country" ? { city: "" } : {}), ...(key === "make" ? { vehicleModel: "" } : {}) }));
+    setError("");
+  };
+  function preset(days: number) {
+    const end = new Date(), start = new Date(); start.setDate(start.getDate() - days + 1);
+    const iso = (d: Date) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+    setF(p => ({ ...p, from: iso(start), to: iso(end) }));
+  }
+  function month(value: string) {
+    const end = new Date(value + "-01T12:00:00Z"); end.setUTCMonth(end.getUTCMonth() + 1); end.setUTCDate(0);
+    const a = value + "-01", b = end.toISOString().slice(0, 10);
+    setF(p => ({ ...p, from: data && data.range.from > a ? data.range.from : a, to: data && data.range.to < b ? data.range.to : b }));
+  }
+  function persist(next: Saved[]) {
+    try { localStorage.setItem(STORAGE, JSON.stringify(next)); setSaved(next); setMessage("نماها در همین مرورگر ذخیره شدند."); }
+    catch { setMessage("مرورگر اجازه ذخیره نما را نداد."); }
+  }
+  return <section className={c.root} aria-label="داشبورد آمار">
+    <header className={s.panelHead}><div><span className={s.eyebrow}>SOLARZED / مرکز تحلیل</span><h1>داشبورد فروش، نصب و نصاب‌ها</h1><p className={c.note}>از تحویل رول تا نصب روی خودرو؛ یک نمای مشترک برای تصمیم‌های مدیریتی</p></div>
+      <div className={c.actions}><button className={s.ghost} disabled={loading} onClick={() => setReload(v => v + 1)}>بازخوانی آمار</button><button className={s.ghost} disabled={disabled} onClick={() => window.print()}>چاپ / ذخیره PDF</button></div>
     </header>
-
-    {/* Global filters: one row above every chart. */}
-    <div className={c.filters} role="group" aria-label="فیلترها">
-      <label>از تاریخ نصب<input type="date" value={f.from} onChange={set("from")} /></label>
-      <label>تا تاریخ<input type="date" value={f.to} onChange={set("to")} /></label>
-      <label>کشور<select value={f.country} onChange={set("country")}><option value="">همه کشورها</option>{data?.options.countries.map(x => <option key={x} value={x}>{x}</option>)}</select></label>
-      <label>مدل محصول<select value={f.model} onChange={set("model")}><option value="">همه مدل‌ها</option>{data?.options.models.map(m => <option key={m.code} value={m.code}>{m.code} · {m.brand}</option>)}</select></label>
-      <label>نصاب<select value={f.installer} onChange={set("installer")}><option value="">همه نصاب‌ها</option>{data?.options.installers.map(i => <option key={i.phone} value={i.phone}>{i.name}</option>)}</select></label>
-      {active > 0 && <button type="button" className={s.ghost} onClick={() => setF(EMPTY)}>پاک کردن فیلترها ({n(active)})</button>}
-      {!f.from && !f.to && <small className={c.note}>بدون بازه: ۱۲ ماه اخیر</small>}
+    <div className={c.filterBox + " " + c.noPrint}>
+      <div className={c.toolbar}><div className={c.presets} aria-label="بازه‌های آماده">{[[30, "۳۰ روز"], [90, "۹۰ روز"], [365, "یک سال"]].map(([days, label]) => <button key={days} className={s.ghost} onClick={() => preset(Number(days))}>{label}</button>)}
+        <button className={s.ghost} onClick={() => setF({ ...EMPTY })}>بازنشانی فیلترها ({n(Object.values(f).filter(Boolean).length)})</button></div><label className={c.check}><input type="checkbox" checked={live} onChange={e => setLive(e.target.checked)} />به‌روزرسانی هر ۶۰ ثانیه</label></div>
+      <div className={c.filters} role="group" aria-label="فیلترهای سراسری آمار">
+        <label className={c.field}>از تاریخ<input type="date" value={f.from} max={f.to || undefined} onChange={e => set("from", e.target.value)} /></label>
+        <label className={c.field}>تا تاریخ<input type="date" value={f.to} min={f.from || undefined} onChange={e => set("to", e.target.value)} /></label>
+        <MultiFilter label="کشور" value={f.country} options={options(o?.countries || [])} onChange={v => set("country", v)} />
+        <MultiFilter label="شهر" value={f.city} options={options((o?.cities || []).filter(x => !f.country || split(f.country).includes(x.country)).map(x => x.city))} onChange={v => set("city", v)} />
+      </div>
+      <details className={c.advanced}><summary>فیلترهای تخصصی محصول، نصاب، خودرو و توزیع ({n([f.model, f.installer, f.distributor, f.batch, f.type, f.status, f.make, f.vehicleModel, f.search].filter(Boolean).length)})</summary><div className={c.filters}>
+        <MultiFilter label="مدل محصول" value={f.model} options={(o?.models || []).map(x => ({ value: x.code, label: x.code + " · " + x.brand }))} onChange={v => set("model", v)} />
+        <MultiFilter label="نصاب / مرکز نصب" value={f.installer} options={(o?.installers || []).map(x => ({ value: x.phone, label: x.name }))} onChange={v => set("installer", v)} />
+        <MultiFilter label="گیرنده / نماینده" value={f.distributor} options={(o?.distributors || []).map(x => ({ value: x.phone, label: x.name }))} onChange={v => set("distributor", v)} />
+        <MultiFilter label="سری ساخت" value={f.batch} options={options(o?.batches || [])} onChange={v => set("batch", v)} />
+        <MultiFilter label="نوع رول" value={f.type} options={[{ value: "tint", label: "فیلم شیشه" }, { value: "ppf", label: "محافظ بدنه PPF" }]} onChange={v => set("type", v)} />
+        <MultiFilter label="وضعیت نصب / گارانتی" value={f.status} options={[{ value: "active", label: "تأییدشده" }, { value: "pending", label: "در انتظار بررسی" }, { value: "rejected", label: "رد شده" }]} onChange={v => set("status", v)} />
+        <MultiFilter label="برند خودرو" value={f.make} options={options(o?.makes || [])} onChange={v => set("make", v)} />
+        <MultiFilter label="مدل خودرو" value={f.vehicleModel} options={options((o?.vehicles || []).filter(x => !f.make || split(f.make).some(make => make.toLowerCase() === x.make.toLowerCase())).map(x => x.model))} onChange={v => set("vehicleModel", v)} />
+        <label className={c.field}>جستجوی رول، سریال یا بچ<input type="search" value={f.search} onChange={e => set("search", e.target.value)} placeholder="شناسه یا سریال رول" /></label>
+      </div></details>
+      <details className={c.advanced}><summary>مقایسه دو دوره، نماهای ذخیره‌شده و چیدمان</summary>
+        <div className={c.filters}><label className={c.field}>شروع دوره مقایسه<input type="date" value={f.compareFrom} onChange={e => set("compareFrom", e.target.value)} /></label><label className={c.field}>پایان دوره مقایسه<input type="date" value={f.compareTo} onChange={e => set("compareTo", e.target.value)} /></label>
+          <button className={s.ghost} onClick={() => setF(p => ({ ...p, compareFrom: "", compareTo: "" }))}>دوره قبل با طول برابر</button>
+          <label className={c.field}>نام نمای مدیریتی<input maxLength={60} value={name} onChange={e => setName(e.target.value)} /></label>
+          <button className={s.ghost} disabled={!name.trim()} onClick={() => { persist([...saved.filter(v => v.name !== name.trim()), { name: name.trim(), filters: { ...f }, tab, widgets }].slice(-20)); setName(""); }}>ذخیره نما</button></div>
+        <div className={c.saved}>{saved.map(v => <span key={v.name}><button className={s.ghost} onClick={() => { setF(v.filters); setTab(v.tab); setWidgets(v.widgets); setMessage("نمای «" + v.name + "» اعمال شد."); }}>{v.name}</button><button className={c.textButton} aria-label={"حذف نمای " + v.name} onClick={() => persist(saved.filter(x => x.name !== v.name))}>حذف</button></span>)}</div>
+        <p className={c.note}>ویجت‌های نمای مدیریتی را انتخاب و مرتب کنید. ذخیره نما مخصوص همین مرورگر است.</p>
+        <div className={c.widgetOptions}>{WIDGETS.map(w => <label className={c.check} key={w}><input type="checkbox" checked={widgets.includes(w)} onChange={e => setWidgets(p => e.target.checked ? [...p, w] : p.filter(x => x !== w))} />{w}</label>)}</div>
+        <div className={c.saved}>{widgets.map((w, index) => <span key={w}>{w}<button className={c.textButton} disabled={index === 0} onClick={() => setWidgets(p => { const next = [...p]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })} aria-label={"انتقال " + w + " به بالا"}>بالاتر</button></span>)}</div>
+      </details><p className={c.note}>تاریخ نصب برای خودروها، تاریخ رویداد برای تحویل و دریافت؛ موجودی، وضعیت گارانتی و اطلاعات همکاری مربوط به وضعیت فعلی‌اند. فیلتر خودرو و وضعیت فقط آمار نصب را محدود می‌کند.</p>
     </div>
-
-    {error && <p role="alert" className={s.errorText}>{error}</p>}
-    {!data ? <p className={s.loading}>{loading ? "در حال بارگذاری…" : ""}</p> : <div className={loading ? c.busy : undefined}>
-      <div className={c.kpis}>
-        {([
-          ["رول دریافت‌شده", k!.rollsReceived, "در این بازه"],
-          ["رول در انبار", k!.rollsInStock, "هنوز تحویل نشده"],
-          ["رول نزد نماینده / نصاب", k!.rollsWithPartners, "تحویل‌شده، هنوز نصب نشده"],
-          ["رول مصرف‌شده در نصب", k!.rollsUsed, `${n(k!.vehiclesPerRoll)} خودرو به ازای هر رول`],
-          ["نصب‌ها (خودرو)", k!.installations, `${n(k!.pendingWarranties)} در انتظار · ${n(k!.rejectedWarranties)} رد شده`],
-          ["گارانتی فعال", k!.activeWarranties, `نرخ فعال‌سازی ${n(k!.activationRate)}٪`],
-          ["نصاب‌ها", k!.installers, `${n(k!.activeInstallers)} فعال در ۳۰ روز اخیر`],
-          ["نمایندگان", k!.distributors, "دارندگان رول که نصاب نیستند"],
-          ["متراژ مصرفی", k!.metersUsed, `میانگین ${n(k!.avgMetersPerVehicle)} متر برای هر خودرو`],
-          ["میانگین نصب هر نصاب", k!.avgInstallsPerInstaller, "در این بازه"],
-          ["ادعاهای باز", k!.openClaims, "درخواست‌های گارانتی در جریان"],
-          ["مرجوعی‌ها", k!.returns, "ادعای پذیرفته با علت نصب"],
-        ] as [string, number, string][]).map(([label, value, sub]) => <div key={label} className={c.kpi}>
-          <span>{label}</span><b>{n(value)}</b><small>{sub}</small>
-        </div>)}
+    {(validation || error) && <div role="alert" className={s.errorText}>{validation || error}{!validation && <button className={s.ghost} onClick={() => setReload(v => v + 1)}>تلاش دوباره</button>}</div>}
+    {message && <p role="status" className={c.note}>{message}</p>}
+    <div role="status" aria-live="polite" className={c.resultBar}>{validation || error ? "آمار جدید دریافت نشد." : loading || stale ? "در حال دریافت آمار مطابق فیلترها…" : data ? n(data.kpis.installations) + " نصب · " + n(data.kpis.rollsDelivered) + " رول تحویل · " + n(data.installers.length) + " پرونده نصاب" : "داده‌ای بارگذاری نشده است."}
+      {data && <span>بازه: {date(data.range.from)} تا {date(data.range.to)} · آخرین دریافت: {new Date(data.generatedAt).toLocaleTimeString("fa-IR")}</span>}</div>
+    {data && <div className={stale || loading ? c.busy : undefined} aria-busy={loading || stale} inert={stale}>
+      <p className={c.comparison}>مقایسه با {date(data.comparison.from)} تا {date(data.comparison.to)}؛ تغییر نرخ‌ها با واحد درصد نمایش داده می‌شود. وضعیت پرونده‌های هر دو دوره، وضعیت فعلی آن‌هاست.</p>
+      <div className={c.tabs} role="tablist" aria-label="نماهای داشبورد">{TABS.map(([value, label]) => <button type="button" role="tab" id={"stats-tab-" + value} aria-controls="stats-panel" aria-selected={tab === value} key={value} onClick={() => setTab(value)} className={tab === value ? c.tabActive : ""}>{label}</button>)}</div>
+      <div role="tabpanel" id="stats-panel" aria-labelledby={"stats-tab-" + tab}>
+        <StatsViews data={data} tab={tab} widgets={widgets} onTab={setTab} onMonth={month} onInstaller={setInstaller} onFilter={(key, value, next, extra) => { set(key, value); if (extra) setF(p => ({ ...p, ...extra })); if (next) setTab(next); }} />
       </div>
-
-      {data.alerts.length > 0 && <div className={`${s.card} ${c.alerts}`}>
-        <h2>هشدارها</h2>
-        <ul>{data.alerts.map((a, i) => <li key={i} data-kind={a.kind}>
-          <span aria-hidden="true">⚠</span>
-          {a.kind === "installerComplaints" && <>نرخ شکایت نصاب <b><bdi>{a.subject}</bdi></b> بالاست ({n(a.value)}٪).</>}
-          {a.kind === "pendingReview" && <>{n(a.value)} گارانتی بیش از ۳ روز در انتظار بررسی کانتر مانده است.</>}
-          {a.kind === "lowStock" && <>موجودی مدل <b><bdi>{a.subject}</bdi></b> کم است ({n(a.value)} رول دست‌نخورده).</>}
-          {a.kind === "installDrop" && <>نصب در {monthName(a.subject)} نسبت به ماه قبل {n(a.value)}٪ کاهش داشته است.</>}
-        </li>)}</ul>
-      </div>}
-
-      <div className={s.reportTabs} role="tablist">
-        {TABS.map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={tab === t ? s.reportTabActive : s.reportTab}>{l}</button>)}
-      </div>
-
-      {tab === "sales" && <>
-        <Monthly rows={data.monthly} />
-        <div className={s.card}>
-          <h2>چرخه عمر رول‌ها</h2>
-          <p className={c.note}>هر مرحله با شناسه یکتای رول شمرده می‌شود؛ بیشترین ریزش را بین دو مرحله پشت‌سرهم ببینید.</p>
-          <Bars rows={data.funnel.map((x, i) => ({ label: FUNNEL[x.step] ?? x.step, value: x.count,
-            sub: i > 0 && data.funnel[i - 1].count ? `${n(Math.round((x.count / data.funnel[i - 1].count) * 100))}٪ از مرحله قبل` : undefined }))} unit="رول" />
-        </div>
-      </>}
-
-      {tab === "products" && <>
-        <div className={s.card}>
-          <h2>نصب بر اساس مدل محصول</h2>
-          <Bars rows={data.byModel.map(m => ({ label: m.brand ? `${m.model} · ${m.brand}` : m.model, value: m.installations, sub: `${n(m.rolls)} رول · ${n(m.meters)} متر` }))} unit="نصب" />
-        </div>
-        <div className={s.card}>
-          <h2>برند خودرو (بیشترین نصب)</h2>
-          <Bars rows={data.byMake.map(m => ({ label: m.make, value: m.installations }))} unit="نصب" />
-        </div>
-        <div className={s.card}>
-          <h2>متراژ مصرفی هر خودرو</h2>
-          <p className={c.note}>برای برنامه‌ریزی تولید: هر خودرو چند متر فیلم مصرف کرده است.</p>
-          <Bars rows={data.usage.map(u => ({ label: `${u.band.replace("<", "کمتر از ").replace("+", " و بیشتر")} متر`, value: u.vehicles }))} unit="خودرو" />
-        </div>
-      </>}
-
-      {tab === "installers" && <div className={s.card}>
-        <div className={c.chartHead}>
-          <h2>رتبه‌بندی نصاب‌ها</h2>
-          <button type="button" className={s.ghost} disabled={!data.installers.length} onClick={() => downloadExcel("installers", data.installers.map((x, i) => ({ ...x, rank: i + 1, tier: TIERS[x.tier] ?? x.tier })), [
-            ["rank", "رتبه"], ["name", "نصاب"], ["phone", "موبایل"], ["city", "شهر"], ["installations", "نصب"], ["approved", "تأییدشده"], ["rejected", "رد شده"],
-            ["claims", "ادعا"], ["returns", "مرجوعی"], ["meters", "متراژ"], ["last30", "نصب ۳۰ روز اخیر"], ["score", "امتیاز"], ["tier", "سطح"]])}>خروجی اکسل</button>
-        </div>
-        <p className={c.note}>
-          امتیاز: هر نصب تأییدشده {n(data.rules.perApproved)}+، هر نصب ردشده توسط کانتر {n(Math.abs(data.rules.perRejected))}−، هر مرجوعی (ادعای پذیرفته با علت نصب) {n(Math.abs(data.rules.perReturn))}−.
-          سطح‌ها: نقره از {n(data.rules.tiers.silver)}، طلا از {n(data.rules.tiers.gold)}، پلاتین از {n(data.rules.tiers.platinum)}، الماس از {n(data.rules.tiers.diamond)} امتیاز.
-        </p>
-        {!data.installers.length ? <p className={s.empty}>نصبی از نصاب‌ها در این بازه ثبت نشده است.</p> :
-        <div className={c.scroll}><table className={s.table}>
-          <thead><tr><th>#</th><th>نصاب</th><th>شهر</th><th>نصب</th><th>تأیید</th><th>رد</th><th>ادعا</th><th>مرجوعی</th><th>نرخ شکایت</th><th>متراژ</th><th>۳۰ روز</th><th>امتیاز</th><th>سطح</th></tr></thead>
-          <tbody>{data.installers.map((x, i) => <tr key={x.phone}>
-            <td>{n(i + 1)}</td>
-            <td style={{ whiteSpace: "nowrap" }}><b>{x.name}</b><small dir="ltr" style={{ display: "block", opacity: .7 }}>{formatPhone(x.phone)}</small></td>
-            <td>{x.city || "—"}</td><td>{n(x.installations)}</td><td>{n(x.approved)}</td><td>{n(x.rejected)}</td>
-            <td>{n(x.claims)}</td><td style={x.returns ? { color: "var(--sz-red)", fontWeight: 700 } : undefined}>{n(x.returns)}</td>
-            <td>{n(x.complaintRate)}٪</td><td>{n(x.meters)}</td><td>{n(x.last30)}</td>
-            <td><b>{n(x.score)}</b></td><td><span className={c.tier} data-tier={x.tier}>{TIERS[x.tier] ?? x.tier}</span></td>
-          </tr>)}</tbody>
-        </table></div>}
-      </div>}
-
-      {tab === "geo" && <>
-        <div className={s.card}>
-          <h2>نصب بر اساس کشور</h2>
-          <Bars rows={data.byCountry.map(x => ({ label: x.country, value: x.installations, sub: `${n(x.installers)} نصاب · ${n(x.meters)} متر` }))} unit="نصب" />
-        </div>
-        <div className={s.card}>
-          <h2>نصب بر اساس شهر نصاب</h2>
-          <Bars rows={data.byCity.map(x => ({ label: x.city, value: x.installations, sub: `${n(x.installers)} نصاب · ${n(x.meters)} متر` }))} unit="نصب" />
-        </div>
-      </>}
+      <StatsExport data={data} query={query} disabled={disabled} />
+      {selected && <InstallerDialog key={selected.phone} installer={selected} data={data} onClose={() => setInstaller("")} onFilter={() => { set("installer", selected.phone); setInstaller(""); }} />}
     </div>}
   </section>;
 }
