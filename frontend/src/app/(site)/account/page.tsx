@@ -6,9 +6,9 @@ import VehicleCoverage, { byVehicle, VehicleTabs } from "@/components/VehicleCov
 import InstallationPhotos from "@/components/InstallationPhotos";
 import LocationPicker, { type LatLng } from "@/components/LocationPicker";
 import {
-  portalBoxes, portalLogout, portalMe, portalRecipient, portalTransfer, portalWarranties, portalInstallerWarranties,
+  portalBoxes, portalClaims, portalLogout, portalMe, portalRecipient, portalTransfer, portalWarranties, portalInstallerWarranties,
   portalProfile, portalBind, portalBindVerify, portalTickets, portalCreateTicket, portalTicketDetail, portalTicketReply,
-  BoxTransfer, HeldBox, InstallerWarranty, PortalUser, PortalChannel, PortalTicket, WarrantyPublic, type AdminTicketReply, type Recipient, type TicketDepartment,
+  BoxTransfer, HeldBox, InstallerWarranty, MyClaim, PortalUser, PortalChannel, PortalTicket, WarrantyPublic, type AdminTicketReply, type Recipient, type TicketDepartment,
 } from "@/lib/api";
 import PortalSignIn, { EMAIL_VERIFICATION } from "@/components/PortalSignIn";
 import CountrySelect, { Flag } from "@/components/CountrySelect";
@@ -17,6 +17,7 @@ import { citiesOf, countryFromText, countryOfPhone, findCountry, formatPhone, is
 import type { CountryCode } from "libphonenumber-js/mobile";
 import ActivationFlow from "../activate/ActivationFlow";
 import ReturnsSection from "./ReturnsSection";
+import ClaimsSection from "./ClaimsSection";
 import InstallerSection, { toCars } from "./InstallerSection";
 import { Empty, ListToolbar, Pager, useListView } from "./ListTools";
 import RollCards from "./RollCards";
@@ -43,11 +44,12 @@ const ICONS: Record<string, string> = {
   register: "M4 7V5a1 1 0 0 1 1-1h2m10 0h2a1 1 0 0 1 1 1v2m0 10v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2m4-5h8",
   installations: "M5 16l1.5-5A2 2 0 0 1 8.4 9.5h7.2a2 2 0 0 1 1.9 1.5L19 16M4 16h16v3H4zM7 19v1m10-1v1",
   tickets: "M4 5h16v11H8l-4 4V5Zm4 5h8m-8 3h5",
+  claims: "M9 4h6v3H9zM7 5H5v15h14V5h-2M9 12h6m-6 4h4",
 };
 const Icon = ({ name }: { name: string }) => <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" d={ICONS[name]} /></svg>;
 
-type Tab = "overview" | "profile" | "rolls" | "transfer" | "warranty" | "register" | "installations" | "returns" | "tickets";
-const ALL_TABS: Tab[] = ["overview", "profile", "rolls", "transfer", "warranty", "register", "installations", "returns", "tickets"];
+type Tab = "overview" | "profile" | "rolls" | "transfer" | "warranty" | "claims" | "register" | "installations" | "returns" | "tickets";
+const ALL_TABS: Tab[] = ["overview", "profile", "rolls", "transfer", "warranty", "claims", "register", "installations", "returns", "tickets"];
 const tabFromHash = (): Tab => { const h = typeof window === "undefined" ? "" : window.location.hash.slice(1); return (ALL_TABS as string[]).includes(h) ? h as Tab : "overview"; };
 
 const SEEN_KEY = "sz-ticket-seen";
@@ -101,6 +103,9 @@ export default function AccountPage() {
   const [sentBoxes, setSentBoxes] = useState<HeldBox[]>([]);
   const [openBatch, setOpenBatch] = useState<string | null>(null);
   const [warranties, setWarranties] = useState<WarrantyPublic[]>([]);
+  // The owner's warranty service requests, and the warranty a "Request service" button picked for a new one.
+  const [claims, setClaims] = useState<MyClaim[]>([]);
+  const [claimRef, setClaimRef] = useState<string | undefined>(undefined);
   const [installs, setInstalls] = useState<InstallerWarranty[]>([]);
   const [list, setSerials] = useState<string[]>([]);
   const [toPhone, setToPhone] = useState("");
@@ -230,7 +235,8 @@ export default function AccountPage() {
   }
 
   async function load() {
-    const [b, w, t] = await Promise.all([portalBoxes(), portalWarranties(), portalTickets()]);
+    const [b, w, t, c] = await Promise.all([portalBoxes(), portalWarranties(), portalTickets(), portalClaims().catch(() => ({ claims: [] as MyClaim[] }))]);
+    setClaims(c.claims);
     setBoxes(b.boxes); setOutgoing(b.outgoing); setUsedBoxes(b.used ?? []); setSentBoxes(b.sent ?? []); setWarranties(w.warranties); setTickets(t.tickets);
   }
 
@@ -395,7 +401,10 @@ export default function AccountPage() {
       { id: "returns" as Tab, label: t("Returns and score") },
     ] : []),
     // Installers follow every warranty they registered under Installations, so they get no separate Warranties section.
-    ...(installer ? [] : [{ id: "warranty" as Tab, label: t("Warranties"), count: warranties.length || undefined }]),
+    ...(installer ? [] : [
+      { id: "warranty" as Tab, label: t("Warranties"), count: warranties.length || undefined },
+      { id: "claims" as Tab, label: t("Warranty requests"), count: claims.filter(c => c.stage !== "Closed").length || undefined },
+    ]),
     { id: "rolls", label: t("Rolls"), count: rollCount || undefined },
     { id: "transfer", label: t("Transfer rolls"), count: list.length || undefined },
     { id: "tickets", label: t("Support"), count: unreadTotal ? t("{n} new", { n: unreadTotal }) : openTickets || undefined, hot: unreadTotal > 0 },
@@ -493,6 +502,9 @@ export default function AccountPage() {
 
         {view === "installations" && <InstallerSection user={user} view="installations" rows={installs} reload={loadInstalls} onRegister={() => go("register")} />}
 
+        {view === "claims" && !installer && <ClaimsSection key={claimRef ?? ""} claims={claims} warranties={warranties} initialRef={claimRef}
+          reload={() => { void portalClaims().then(r => setClaims(r.claims)).catch(() => undefined); }} />}
+
         {view === "warranty" && <section>
           <div className={own.sectionHead}>
             <div><h2>{t("My warranties")}</h2><p>{t("Warranties registered to your mobile. Open one to see its gold card and coverage.")}</p></div>
@@ -519,6 +531,7 @@ export default function AccountPage() {
                 <span className={`${own.status} ${own[`s_${w.status}`]}`}>{t(WARRANTY_STATUS[w.status])}</span>
                 <small>{t("Film warranty until {date}", { date: w.coverage?.filmEnds ?? "—" })}</small>
                 {w.cardLink && <Link className={own.ghost} href={w.cardLink}>{t("View card")}</Link>}
+                {w.status !== "rejected" && <button type="button" className={own.ghost} onClick={() => { setClaimRef(w.ref); go("claims"); }}>{t("Request warranty service")}</button>}
               </div>
             </li>)}</ul>
             <Pager page={warrantyList.page} pages={warrantyList.pages} setPage={warrantyList.setPage} shown={warrantyList.rows.length} matched={warrantyList.matches.length} />

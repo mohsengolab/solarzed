@@ -27,3 +27,4 @@
   min-height: 50px; padding: 0 18px; border-radius: 12px; border: 1px solid rgb(var(--sz-tint) / 0.25);
   background: none; color: var(--sz-fg-2); font: 700 14px var(--sz-font); cursor: pointer;
 }
+.link { border: 0; background: none; padding: 0; color: var(--sz-teal); font: 700 13px var(--sz-font); cursor: pointer; text-decoration: underline; }

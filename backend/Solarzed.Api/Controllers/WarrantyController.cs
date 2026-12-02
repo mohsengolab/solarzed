@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -170,9 +171,9 @@ public class WarrantyController(AppDbContext db, WarrantyCards? warrantyCards = 
     const long ClaimUploadLimit = PhotoRules.MaxPhotos * PhotoRules.MaxBytes + 65536;
 
     /// <summary>
-    /// A customer asks to use their warranty from the warranty inquiry page: multipart form with "ref" (the card's
-    /// opaque reference from the inquiry), "phone" (the mobile the warranty is registered to, which proves it is theirs),
-    /// "description", and 1–6 photos of the problem. It opens a claim the counter follows up; the counter decides it.
+    /// A customer asks to use their warranty: multipart form with "ref" (the card's opaque reference), "description",
+    /// and 1–6 photos of the problem. The customer must be signed in with the SMS code sent to the mobile the warranty is
+    /// registered to — that is what proves it is theirs. It opens a claim the counter follows up; the counter decides it.
     /// </summary>
     [HttpPost("claims"), EnableRateLimiting("warranty-lookup"), RequestSizeLimit(ClaimUploadLimit), RequestFormLimits(MultipartBodyLengthLimit = ClaimUploadLimit)]
     public async Task<IActionResult> OpenClaim(CancellationToken ct)
@@ -186,11 +187,14 @@ public class WarrantyController(AppDbContext db, WarrantyCards? warrantyCards = 
             var w = code == null ? null : await db.WarrantyRegistrations.AsNoTracking().FirstOrDefaultAsync(x => x.Code == code, ct);
             if (w == null) return NotFound(new { error = "Warranty not found." });
 
-            string mobile;
-            try { mobile = PortalService.CanonicalPhone(form["phone"].ToString()); }
-            catch (ActivationError) { return BadRequest(new { error = "Enter the mobile number the warranty is registered to." }); }
+            // Only the owner, verified by an SMS code to the warranty's mobile, may open a claim.
+            var auth = await HttpContext.AuthenticateAsync(PortalAuth.Scheme);
+            var userId = auth.Succeeded ? PortalAuth.Id(auth.Principal) : null;
+            var user = userId == null ? null : await db.PortalUsers.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct);
+            if (user is not { Active: true } || user.Phone is not { } mobile)
+                return StatusCode(401, new { error = "Verify your mobile with the SMS code first." });
             if (!PortalService.PhoneVariants(mobile).Contains(w.Phone))
-                return BadRequest(new { error = "This mobile number is not the one the warranty is registered to." });
+                return StatusCode(403, new { error = "This warranty is registered to another mobile number. Sign in with the mobile the warranty is registered to." });
 
             var description = form["description"].ToString().Trim();
             if (description.Length is < 10 or > 2000) return BadRequest(new { error = "Describe the problem in 10–2000 characters." });
@@ -222,8 +226,8 @@ public class WarrantyController(AppDbContext db, WarrantyCards? warrantyCards = 
             db.WarrantyClaims.Add(claim);
             foreach (var (type, data) in photos)
                 db.ClaimPhotos.Add(new ClaimPhoto { ClaimId = claim.Id, ContentType = type, Data = data, SizeBytes = data.Length, CreatedAt = now });
-            AuditLog.Add(db, "customer", "claim", claim.Id, "created", AuditLog.Diff(("warrantyCode", null, w.Code), ("channel", null, ClaimChannel.Website), ("description", null, description)));
-            AuditLog.Add(db, "customer", "warranty", w.Code, "claimOpened", AuditLog.Diff(("claim", null, claim.Id)));
+            AuditLog.Add(db, "portal:" + mobile, "claim", claim.Id, "created", AuditLog.Diff(("warrantyCode", null, w.Code), ("channel", null, ClaimChannel.Website), ("description", null, description)));
+            AuditLog.Add(db, "portal:" + mobile, "warranty", w.Code, "claimOpened", AuditLog.Diff(("claim", null, claim.Id)));
             await db.SaveChangesAsync(ct);
             return Ok(new { id = claim.Id });
         }

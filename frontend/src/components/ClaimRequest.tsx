@@ -1,36 +1,52 @@
 "use client";
 
 import { useState, FormEvent } from "react";
-import type { CountryCode } from "libphonenumber-js/mobile";
-import { openWarrantyClaim, type PhotoSet } from "@/lib/api";
+import Link from "next/link";
+import { openWarrantyClaim, portalLogout, portalMe, type PhotoSet, type PortalUser } from "@/lib/api";
 import { useT } from "@/lib/i18n/client";
-import { isValidMobile, toE164 } from "@/lib/countries";
-import PhoneInput from "./PhoneInput";
+import { formatPhone } from "@/lib/countries";
 import PhotoPicker from "./PhotoPicker";
+import PortalSignIn from "./PortalSignIn";
 import css from "./ClaimRequest.module.css";
 
 /**
- * "Use my warranty": the owner describes the problem and adds photos. The mobile the warranty is registered to proves
- * it is theirs. The Solarzed counter follows up the request and decides it.
+ * "Use my warranty": the owner first proves the warranty is theirs with an SMS code sent to the mobile it is registered
+ * to (the same sign-in as their Solarzed account), then describes the problem and adds photos. The Solarzed counter
+ * follows up the request and decides it; the owner follows it in their account.
  */
-export default function ClaimRequest({ cardRef }: { cardRef: string }) {
+export default function ClaimRequest({ cardRef, onSent }: { cardRef: string; onSent?: (id: string) => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const [country, setCountry] = useState<CountryCode>("IR");
-  const [phone, setPhone] = useState("");
+  // undefined: not checked yet; null: not signed in.
+  const [user, setUser] = useState<PortalUser | null | undefined>(undefined);
   const [text, setText] = useState("");
   const [photos, setPhotos] = useState<PhotoSet>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<string | null>(null);
 
+  async function start() {
+    setOpen(true); setError("");
+    if (user === undefined) {
+      try { setUser((await portalMe()).user); }
+      catch { setUser(null); }
+    }
+  }
+
+  async function switchMobile() {
+    await portalLogout().catch(() => undefined);
+    setUser(null); setError("");
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault(); setError("");
-    if (!isValidMobile(phone, country)) { setError(t("Enter the mobile number the warranty is registered to.")); return; }
     if (text.trim().length < 10) { setError(t("Describe the problem in 10–2000 characters.")); return; }
     if (!photos.length) { setError(t("Add at least one photo of the problem.")); return; }
     setBusy(true);
-    try { setDone((await openWarrantyClaim(cardRef, toE164(phone, country), text.trim(), photos)).id); }
+    try {
+      const { id } = await openWarrantyClaim(cardRef, text.trim(), photos);
+      setDone(id); onSent?.(id);
+    }
     catch (ex) { setError(ex instanceof Error ? t(ex.message) : t("The request could not be sent.")); }
     finally { setBusy(false); }
   }
@@ -39,14 +55,29 @@ export default function ClaimRequest({ cardRef }: { cardRef: string }) {
     <h3>{t("Your request was sent")}</h3>
     <p>{t("Tracking number")}: <b dir="ltr">{done}</b></p>
     <p>{t("The Solarzed counter reviews your photos and contacts you on this mobile number.")}</p>
+    <p><Link href="/account#claims">{t("Follow your request in your account")}</Link></p>
   </div>;
 
-  if (!open) return <button type="button" className={css.open} onClick={() => setOpen(true)}>{t("Request warranty service")}</button>;
+  if (!open) return <button type="button" className={css.open} onClick={() => void start()}>{t("Request warranty service")}</button>;
 
+  const cancel = <button type="button" className={css.cancel} disabled={busy} onClick={() => { setOpen(false); setError(""); }}>{t("Cancel")}</button>;
+
+  if (user === undefined) return <div className={css.box} role="status"><p>{t("Loading…")}</p></div>;
+
+  // Step 1: verify the warranty's mobile by SMS code.
+  if (!user?.phone) return <div className={css.box}>
+    <h3>{t("Request warranty service")}</h3>
+    <p className={css.lead}>{t("To request warranty service, first verify the mobile number the warranty is registered to. We send you a 6-digit code by SMS.")}</p>
+    <PortalSignIn onSignedIn={setUser} />
+    <div className={css.actions}>{cancel}</div>
+  </div>;
+
+  // Step 2: describe the problem.
   return <form className={css.box} onSubmit={submit} noValidate>
     <h3>{t("Request warranty service")}</h3>
+    <p className={css.lead}>{t("Verified mobile")}: <b dir="ltr">{formatPhone(user.phone)}</b>{" "}
+      <button type="button" className={css.link} onClick={() => void switchMobile()}>{t("Use another mobile")}</button></p>
     <p className={css.lead}>{t("Describe the problem and add photos. The Solarzed counter follows up your request and contacts you.")}</p>
-    <PhoneInput label={t("Mobile the warranty is registered to")} country={country} onCountry={setCountry} value={phone} onChange={setPhone} />
     <label className={css.field}>{t("What is the problem?")}
       <textarea required minLength={10} maxLength={2000} rows={4} value={text} onChange={event => setText(event.target.value)}
         placeholder={t("e.g. bubbles appeared on the left rear window")} />
@@ -55,7 +86,7 @@ export default function ClaimRequest({ cardRef }: { cardRef: string }) {
     {error && <p role="alert" className={css.error}>{error}</p>}
     <div className={css.actions}>
       <button type="submit" className={css.send} disabled={busy}>{busy ? t("Sending…") : t("Send request")}</button>
-      <button type="button" className={css.cancel} disabled={busy} onClick={() => { setOpen(false); setError(""); }}>{t("Cancel")}</button>
+      {cancel}
     </div>
   </form>;
 }

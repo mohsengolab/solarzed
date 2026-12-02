@@ -280,6 +280,41 @@ public class PortalController(PortalService portal, BoxTransferService transfers
         return Ok(new { warranties = await portal.Installed(phone) });
     }
 
+    /// <summary>
+    /// The warranty service requests the signed-in owner opened (or the counter opened for them) on warranties
+    /// registered to their mobile, with where each one is and how it was decided. Costs and staff notes stay internal.
+    /// </summary>
+    [HttpGet("claims")]
+    public async Task<IActionResult> MyClaims()
+    {
+        var me = await Me();
+        if (me.Phone is not { } phone) return Ok(new { claims = Array.Empty<object>() });
+        var variants = PortalService.PhoneVariants(phone);
+        var mine = await db.WarrantyRegistrations.AsNoTracking().Where(w => variants.Contains(w.Phone))
+            .Select(w => new { w.Code, w.Make, w.Model, w.Plate, w.Type }).ToListAsync();
+        var codes = mine.Select(w => w.Code).ToList();
+        var rows = await db.WarrantyClaims.AsNoTracking().Where(c => codes.Contains(c.WarrantyCode))
+            .OrderByDescending(c => c.CreatedAt).Take(100).ToListAsync();
+        var byCode = mine.ToDictionary(w => w.Code);
+        var photos = await db.ClaimPhotos.AsNoTracking().Where(p => rows.Select(r => r.Id).Contains(p.ClaimId))
+            .GroupBy(p => p.ClaimId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count);
+        return Ok(new
+        {
+            claims = rows.Select(c =>
+            {
+                var w = byCode[c.WarrantyCode];
+                return new
+                {
+                    c.Id, WarrantyRef = Confidential.Ref(c.WarrantyCode, null), w.Make, w.Model,
+                    Plate = WarrantyService.MaskPlate(w.Plate), Type = w.Type.ToString().ToLower(),
+                    c.Description, Stage = c.Stage.ToString(), Decision = c.Decision.ToString(), Remedy = c.Remedy.ToString(),
+                    c.DecisionNote, c.RequiredDocuments, Photos = photos.GetValueOrDefault(c.Id),
+                    c.CreatedAt, c.UpdatedAt, c.DecidedAt, c.ClosedAt,
+                };
+            }),
+        });
+    }
+
     [HttpGet("warranties")]
     public async Task<IActionResult> Warranties()
     {

@@ -695,12 +695,23 @@ export function portalApplyPartner(data: { shopName: string; country?: string; c
   return apiFetch<PortalUser>("/api/portal/partner/apply", { method: "POST", body: JSON.stringify(data) });
 }
 /** The customer asks to use their warranty from the inquiry page: the mobile it is registered to, the problem and 1–6 photos. */
-export function openWarrantyClaim(ref: string, phone: string, description: string, photos: PhotoSet) {
+/** Opens a warranty claim. The caller must be signed in (SMS code) with the mobile the warranty is registered to. */
+export function openWarrantyClaim(ref: string, description: string, photos: PhotoSet) {
   const form = new FormData();
-  form.append("ref", ref); form.append("phone", phone); form.append("description", description);
+  form.append("ref", ref); form.append("description", description);
   photos.forEach((blob, i) => form.append("photo", blob, `photo-${i + 1}.jpg`));
   return apiUpload<{ id: string }>("/api/warranty/claims", form);
 }
+
+/** A warranty service request on one of the signed-in owner's warranties, with where it is and how it was decided. */
+export interface MyClaim {
+  id: string; warrantyRef: string; make: string; model: string; plate: string; type: string; description: string;
+  stage: "Received" | "InitialReview" | "TechnicalAssessment" | "Decided" | "Closed";
+  decision: "None" | "Accepted" | "NeedsMoreReview" | "Rejected"; remedy: string;
+  decisionNote?: string | null; requiredDocuments?: string | null; photos: number;
+  createdAt: string; updatedAt: string; decidedAt?: string | null; closedAt?: string | null;
+}
+export function portalClaims() { return apiFetch<{ claims: MyClaim[] }>("/api/portal/claims"); }
 
 /** A customer claim on one of the installer's installations; a return (مرجوعی) has a negative penalty. */
 export interface InstallerReturn {
