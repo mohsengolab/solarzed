@@ -37,6 +37,10 @@ public class ManagementTests
         var saved = (Product)((OkObjectResult)await api.Create(Product(" 1015 ") with { Name = "Solarzed 1015" })).Value!;
         Assert.Equal("1015", saved.Code);
         Assert.IsType<ConflictObjectResult>(await api.Create(Product("1015") with { Name = "Another" }));
+        // The model may also contain letters and hyphens; it is stored upper-case and stays unique.
+        Assert.IsType<OkObjectResult>(await api.Create(Product("pc-15") with { Name = "Another" }));
+        Assert.NotNull(await db.Products.FindAsync("PC-15"));
+        Assert.IsType<ConflictObjectResult>(await api.Create(Product("PC-15")));
     }
 
     [Fact]
@@ -145,8 +149,7 @@ public class ManagementTests
     [Theory]
     [InlineData("bad/code", "tint")]
     [InlineData("1001", "other")]
-    [InlineData("PC15", "tint")]   // new codes are digits only
-    [InlineData("1234567890123", "tint")]
+    [InlineData("1234567890123456789012345", "tint")]   // longer than 24 characters
     public async Task RejectsInvalidProduct(string code, string type)
     {
         using var db = Database();

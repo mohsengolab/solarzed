@@ -51,7 +51,7 @@ export function ProductsPanel() {
     {canEdit && <form className={`${s.card} ${s.adminForm}`} onSubmit={save}>
       <h2>{editing ? "ویرایش محصول" : "تعریف محصول"}</h2>
       <div className={s.row2}>
-        <label>مدل (فقط عدد)<input required maxLength={editing ? 24 : 12} pattern={editing ? undefined : "[0-9]+"} inputMode="numeric" disabled={editing} value={form.code} placeholder="مثلاً 1015" onChange={e => setForm({ ...form, code: e.target.value.replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\D+/g, "") })} dir="ltr" /></label>
+        <label>مدل<input required maxLength={24} pattern="[A-Za-z0-9\-]+" title="حروف انگلیسی، عدد یا خط تیره" disabled={editing} value={form.code} placeholder="مثلاً 1015" onChange={e => setForm({ ...form, code: e.target.value.replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[^A-Za-z0-9-]+/g, "").toUpperCase() })} dir="ltr" /></label>
         <label>برند<input required maxLength={120} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
         <label>نوع محصول<select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}><option value="tint">فیلم شیشه</option><option value="ppf">فیلم محافظ رنگ (شامل Color PPF)</option></select></label>
         <label>سری<input maxLength={80} list="series-options" value={form.series} onChange={e => setForm({ ...form, series: e.target.value })} /></label>
