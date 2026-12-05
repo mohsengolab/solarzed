@@ -26,6 +26,7 @@ export default function StatsPanel() {
   const [message, setMessage] = useState("");
   const [widgets, setWidgets] = useState(WIDGETS);
   const [installer, setInstaller] = useState("");
+  const [dragged, setDragged] = useState("");
   const query = useMemo(() => new URLSearchParams(Object.entries(f).filter(([, value]) => value)).toString(), [f]);
   const validation = f.from && f.to && f.from > f.to ? "تاریخ شروع باید قبل از تاریخ پایان باشد."
     : Boolean(f.compareFrom) !== Boolean(f.compareTo) ? "برای مقایسه سفارشی، هر دو تاریخ را انتخاب کنید."
@@ -109,9 +110,12 @@ export default function StatsPanel() {
           <label className={c.field}>نام نمای مدیریتی<input maxLength={60} value={name} onChange={e => setName(e.target.value)} /></label>
           <button className={s.ghost} disabled={!name.trim()} onClick={() => { persist([...saved.filter(v => v.name !== name.trim()), { name: name.trim(), filters: { ...f }, tab, widgets }].slice(-20)); setName(""); }}>ذخیره نما</button></div>
         <div className={c.saved}>{saved.map(v => <span key={v.name}><button className={s.ghost} onClick={() => { setF(v.filters); setTab(v.tab); setWidgets(v.widgets); setMessage("نمای «" + v.name + "» اعمال شد."); }}>{v.name}</button><button className={c.textButton} aria-label={"حذف نمای " + v.name} onClick={() => persist(saved.filter(x => x.name !== v.name))}>حذف</button></span>)}</div>
-        <p className={c.note}>ویجت‌های نمای مدیریتی را انتخاب و مرتب کنید. ذخیره نما مخصوص همین مرورگر است.</p>
+        <p className={c.note}>ویجت‌های نمای مدیریتی را انتخاب کنید و با کشیدن و رها کردن (یا دکمه «بالاتر») مرتب کنید. ذخیره نما مخصوص همین مرورگر است.</p>
         <div className={c.widgetOptions}>{WIDGETS.map(w => <label className={c.check} key={w}><input type="checkbox" checked={widgets.includes(w)} onChange={e => setWidgets(p => e.target.checked ? [...p, w] : p.filter(x => x !== w))} />{w}</label>)}</div>
-        <div className={c.saved}>{widgets.map((w, index) => <span key={w}>{w}<button className={c.textButton} disabled={index === 0} onClick={() => setWidgets(p => { const next = [...p]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })} aria-label={"انتقال " + w + " به بالا"}>بالاتر</button></span>)}</div>
+        <div className={c.saved}>{widgets.map((w, index) => <span key={w} draggable className={dragged === w ? c.dragging : undefined}
+          onDragStart={e => { setDragged(w); e.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => setDragged("")}
+          onDragOver={e => { if (dragged) e.preventDefault(); }}
+          onDrop={e => { e.preventDefault(); setWidgets(p => { const next = p.filter(x => x !== dragged); next.splice(next.indexOf(w) + (p.indexOf(dragged) < index ? 1 : 0), 0, dragged); return dragged ? next : p; }); setDragged(""); }}>{w}<button className={c.textButton} disabled={index === 0} onClick={() => setWidgets(p => { const next = [...p]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })} aria-label={"انتقال " + w + " به بالا"}>بالاتر</button></span>)}</div>
       </details><p className={c.note}>تاریخ نصب برای خودروها، تاریخ رویداد برای تحویل و دریافت؛ موجودی، وضعیت گارانتی و اطلاعات همکاری مربوط به وضعیت فعلی‌اند. فیلتر خودرو و وضعیت فقط آمار نصب را محدود می‌کند.</p>
     </div>
     {(validation || error) && <div role="alert" className={s.errorText}>{validation || error}{!validation && <button className={s.ghost} onClick={() => setReload(v => v + 1)}>تلاش دوباره</button>}</div>}

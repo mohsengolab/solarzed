@@ -140,3 +140,9 @@ button.kpi:hover { border-color: var(--sz-teal); background: rgb(var(--sz-tint) 
   .root { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .map { display: none; }
 }
+.mapBar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; margin-bottom: 10px; }
+.mapBar .field { flex: 0 1 260px; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: .8125rem; color: var(--sz-fg-3); }
+.legend span { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-inline-start: 6px; }
+.dragging { opacity: .45; }
+.saved > span[draggable="true"] { cursor: grab; }

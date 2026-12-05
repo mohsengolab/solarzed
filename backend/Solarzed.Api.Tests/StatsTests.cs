@@ -195,4 +195,60 @@ public class StatsTests
         Assert.Empty(d.GetProperty("installers").EnumerateArray());
         Assert.Empty(d.GetProperty("alerts").EnumerateArray());
     }
+
+    [Fact]
+    public async Task RankingUsesTheWeightedPerformanceIndexNotOnlyTheInstallCount()
+    {
+        using var db = Database();
+        var other = "+989120000002";
+        db.Rolls.Add(Roll("R1")); db.PortalUsers.AddRange(Installer(), Installer(other));
+        for (var i = 0; i < 4; i++) db.WarrantyRegistrations.Add(Warranty("A" + i, "R1"));
+        for (var i = 0; i < 5; i++) db.WarrantyRegistrations.Add(Warranty("B" + i, "R1", phone: other));
+        // B has one more approval but five registrations sent back by the counter.
+        for (var i = 5; i < 10; i++) { var w = Warranty("B" + i, "R1", phone: other); w.Status = WarrantyStatus.Rejected; db.WarrantyRegistrations.Add(w); }
+        var d = await Get(db);
+        var first = d.GetProperty("installers")[0];
+        Assert.Equal(Phone, first.GetProperty("phone").GetString());
+        Assert.Equal(JsonValueKind.Null, first.GetProperty("parts").GetProperty("satisfaction").ValueKind);
+        Assert.Equal(100, d.GetProperty("installers")[1].GetProperty("parts").GetProperty("volume").GetDouble());
+        Assert.Equal(25, d.GetProperty("rules").GetProperty("weights").GetProperty("satisfaction").GetInt32());
+    }
+
+    [Fact]
+    public async Task AlertsCoverModelDropDistributorDropRejectionsAndDuplicateVins()
+    {
+        using var db = Database();
+        const string distributor = "+989150000009";
+        db.PortalUsers.Add(Installer());
+        void Deliver(string roll, string model, int month, string to = Phone)
+        {
+            db.Rolls.Add(Roll(roll, model, 8)); db.BoxLabels.Add(Label(roll, to));
+            db.BoxTransfers.Add(new() { LabelId = "L-" + roll, BatchId = "T-" + roll, ToPhone = to, ToHolder = "Holder", Actor = "admin", At = At(month, 5) });
+        }
+        for (var i = 0; i < 5; i++) Deliver("S" + i, "1001", 9);
+        Deliver("O1", "1001", 10);
+        for (var i = 0; i < 3; i++) Deliver("D" + i, "1002", 10, distributor);
+        for (var i = 0; i < 5; i++) db.WarrantyRegistrations.Add(Warranty("SEP" + i, "S0", month: 9));
+        for (var i = 0; i < 5; i++) { var w = Warranty("OCT" + i, "S1"); if (i < 3) w.Status = WarrantyStatus.Rejected; db.WarrantyRegistrations.Add(w); }
+        db.WarrantyRegistrations.Local.Single(w => w.Code == "SEP1").Vin = "VIN-SEP0";
+        var d = await Get(db, new() { From = new DateOnly(2026, 9, 1), To = new DateOnly(2026, 11, 30) });
+        var kinds = d.GetProperty("alerts").EnumerateArray().Select(a => a.GetProperty("kind").GetString()).ToList();
+        Assert.Contains("modelDrop", kinds);
+        Assert.Contains("withoutWarranty", kinds);
+        Assert.Contains("distributorDrop", kinds);
+        Assert.Contains("duplicateVin", kinds);
+    }
+
+    [Fact]
+    public async Task CitiesCarryMapPointsDistributorsAndGrowthAgainstTheComparisonPeriod()
+    {
+        using var db = Database();
+        db.Rolls.Add(Roll("R1", month: 8)); db.PortalUsers.Add(Installer());
+        db.WarrantyRegistrations.AddRange(Warranty("C1", "R1"), Warranty("C2", "R1"), Warranty("P1", "R1", month: 9));
+        var d = await Get(db, new() { From = Start, To = End, CompareFrom = new DateOnly(2026, 9, 1), CompareTo = new DateOnly(2026, 9, 30) });
+        var city = d.GetProperty("byCity")[0];
+        Assert.Equal(100, city.GetProperty("growth").GetDouble());
+        Assert.Equal(1, city.GetProperty("previousInstallations").GetInt32());
+        Assert.Equal(35.7, city.GetProperty("latitude").GetDouble(), 3);
+    }
 }

@@ -71,7 +71,7 @@ public class StatsController(AppDbContext db) : ControllerBase
         var rollById = rolls.ToDictionary(r => r.Id);
         var rollModel = rolls.ToDictionary(r => r.Id, r => r.ModelCode);
         var allWarranties = await db.WarrantyRegistrations.AsNoTracking()
-            .Select(w => new { w.Code, w.RollId, w.Type, w.Status, w.Installed, w.CreatedAt, w.Make, w.Model, w.Phone, w.UsedLengthM, w.Country, w.InstallerPhone, w.Installer })
+            .Select(w => new { w.Code, w.RollId, w.Type, w.Status, w.Installed, w.CreatedAt, w.Make, w.Model, w.Phone, w.UsedLengthM, w.Country, w.InstallerPhone, w.Installer, w.Vin })
             .ToListAsync(ct);
         var partners = await db.PortalUsers.AsNoTracking().Where(u => u.Phone != null)
             .Select(u => new { u.Id, Phone = u.Phone!, u.Partner, u.Active, u.ShopName, u.FirstName, u.LastName, u.City, u.Country, u.PartnerReviewedAt, u.Address, u.CreatedAt, u.Latitude, u.Longitude })
@@ -225,6 +225,8 @@ public class StatsController(AppDbContext db) : ControllerBase
 
         // ── Installers: ranking by score (approved +, sent back −, returns −) ──
         var claimsByCode = claims.GroupBy(c => c.WarrantyCode).ToDictionary(g => g.Key, g => g.ToList());
+        var maxApproved = warranties.Where(w => w.InstallerPhone != null && w.Status == WarrantyStatus.Active).GroupBy(w => w.InstallerPhone).Select(g => g.Count()).DefaultIfEmpty(0).Max();
+        var recentMonths = months.TakeLast(12).ToHashSet();
         var installers = warranties.Where(w => w.InstallerPhone != null).Select(w => w.InstallerPhone!).Concat(approvedPartners.Select(p => p.Phone)).Distinct().Select(phone =>
         {
             var g = warranties.Where(w => w.InstallerPhone == phone).ToList();
@@ -234,6 +236,8 @@ public class StatsController(AppDbContext db) : ControllerBase
             var rejected = g.Count(w => w.Status == WarrantyStatus.Rejected);
             var returns = mine.Count(c => c.Decision == ClaimDecision.Accepted && c.Cause == ClaimCause.Installation);
             var score = InstallerScoring.Score(approved, rejected, returns);
+            var (performance, parts) = InstallerScoring.Performance(approved, maxApproved, g.Count, rejected, returns,
+                g.Select(w => Month(w.Installed)).Where(recentMonths.Contains).Distinct().Count(), recentMonths.Count);
             var name = p?.ShopName ?? string.Join(" ", new[] { p?.FirstName, p?.LastName }.Where(x => !string.IsNullOrWhiteSpace(x)));
             return new
             {
@@ -248,10 +252,10 @@ public class StatsController(AppDbContext db) : ControllerBase
                 last30 = g.Count(w => w.Installed >= since30),
                 approvalRate = g.Count() == 0 ? 0 : Math.Round(100.0 * approved / g.Count(), 1),
                 complaintRate = Rate(mine.Select(c => c.WarrantyCode).Distinct().Count(), g.Count),
-                score, tier = InstallerScoring.Tier(score),
+                score, tier = InstallerScoring.Tier(score), performance, parts,
                 monthly = months.Select(m => new { month = m, installations = g.Count(w => Month(w.Installed) == m) }).ToList(),
             };
-        }).OrderByDescending(x => x.score).ThenByDescending(x => x.installations).ThenBy(x => x.name).ToList();
+        }).OrderByDescending(x => x.performance).ThenByDescending(x => x.score).ThenByDescending(x => x.installations).ThenBy(x => x.name).ToList();
 
         var distributorRows = deliveries.GroupBy(t => t.ToPhone).Select(g =>
         {
@@ -262,6 +266,8 @@ public class StatsController(AppDbContext db) : ControllerBase
                 installations = warranties.Count(w => w.RollId != null && ids.Contains(w.RollId) && g.Any(t => t.RollId == w.RollId && DateOnly.FromDateTime(t.At) <= w.Installed)),
                 currentRolls = currentRolls.Count(r => HolderPhone(r.Id) == g.Key && r.Status != RollStatus.Void), lastDelivery = g.Max(t => t.At) };
         }).OrderByDescending(x => x.rolls).ToList();
+
+        var old = scoped.Where(w => w.Installed >= compareFrom && w.Installed <= compareTo).ToList();
 
         // ── Geography: installations by country and by the installer's city ──
         var byCountry = warranties.Select(w => CountryOf(w.Country, w.InstallerPhone)).Concat(deliveries.Select(t => CountryOf(null, t.ToPhone))).Distinct().Select(country =>
@@ -274,9 +280,17 @@ public class StatsController(AppDbContext db) : ControllerBase
             .Concat(deliveries.Select(t => (Country: CountryOf(null, t.ToPhone), City: CityOf(t.ToPhone)))).Distinct().Select(place =>
         {
             var g = warranties.Where(w => CountryOf(w.Country, w.InstallerPhone) == place.Country && CityOf(w.InstallerPhone) == place.City).ToList();
+            var here = deliveries.Where(t => CountryOf(null, t.ToPhone) == place.Country && CityOf(t.ToPhone) == place.City).ToList();
+            var previous = old.Count(w => CountryOf(w.Country, w.InstallerPhone) == place.Country && CityOf(w.InstallerPhone) == place.City);
+            // The map point is the average of the city's partners that saved a location; none saved → table only.
+            var spots = partners.Where(p => CountryOf(p.Country, p.Phone) == place.Country && CityOf(p.Phone) == place.City
+                && p.Latitude is >= -90 and <= 90 && p.Longitude is >= -180 and <= 180).ToList();
             return new { country = place.Country, city = place.City, installations = g.Count,
                 installers = g.Where(w => w.InstallerPhone != null).Select(w => w.InstallerPhone).Distinct().Count(), meters = Math.Round(g.Sum(w => w.UsedLengthM ?? 0), 2),
-                delivered = deliveries.Where(t => CountryOf(null, t.ToPhone) == place.Country && CityOf(t.ToPhone) == place.City).Select(t => t.RollId).Distinct().Count() };
+                delivered = here.Select(t => t.RollId).Distinct().Count(),
+                distributors = here.Where(t => !(partnerByPhone.TryGetValue(t.ToPhone, out var p) && p.Partner == PartnerStatus.Approved)).Select(t => t.ToPhone).Distinct().Count(),
+                previousInstallations = previous, growth = previous == 0 ? (double?)null : Math.Round(100.0 * (g.Count - previous) / previous, 1),
+                latitude = spots.Count == 0 ? null : (double?)spots.Average(p => p.Latitude!.Value), longitude = spots.Count == 0 ? null : (double?)spots.Average(p => p.Longitude!.Value) };
         }).OrderByDescending(x => x.installations).ToList();
 
         // ── Smart alerts ──
@@ -299,8 +313,40 @@ public class StatsController(AppDbContext db) : ControllerBase
         var lastCount = warranties.Count(w => w.Installed >= lastComplete && w.Installed < lastComplete.AddMonths(1));
         if (from <= previousMonth && previousCount >= 5 && lastCount < previousCount * .8)
             alerts.Add(new { kind = "installDrop", subject = Month(lastComplete), value = Math.Round(100 - 100.0 * lastCount / previousCount) });
+        bool InMonth(DateTime at, DateOnly month) => DateOnly.FromDateTime(at) >= month && DateOnly.FromDateTime(at) < month.AddMonths(1);
+        if (from <= previousMonth)
+        {
+            // A model's deliveries (rolls handed over) fell more than 20% between the last two complete months.
+            foreach (var model in deliveries.Select(t => ModelOf(t.RollId)).OfType<string>().Distinct())
+            {
+                int Rolls(DateOnly month) => deliveries.Where(t => ModelOf(t.RollId) == model && InMonth(t.At, month)).Select(t => t.RollId).Distinct().Count();
+                int before = Rolls(previousMonth), after = Rolls(lastComplete);
+                if (before >= 5 && after < before * .8)
+                    alerts.Add(new { kind = "modelDrop", subject = $"{model} · {brand.GetValueOrDefault(model)}", value = Math.Round(100 - 100.0 * after / before) });
+            }
+            // More installations sent back by the counter (no warranty) in the last complete month than the month before.
+            var lastMonth = warranties.Where(w => w.Installed >= lastComplete && w.Installed < lastComplete.AddMonths(1)).ToList();
+            var monthBefore = warranties.Where(w => w.Installed >= previousMonth && w.Installed < lastComplete).ToList();
+            var lastRejected = lastMonth.Count(w => w.Status == WarrantyStatus.Rejected);
+            if (lastMonth.Count >= 5 && monthBefore.Count >= 5 && lastRejected >= 2
+                && Rate(lastRejected, lastMonth.Count) - Rate(monthBefore.Count(w => w.Status == WarrantyStatus.Rejected), monthBefore.Count) >= 10)
+                alerts.Add(new { kind = "withoutWarranty", subject = Month(lastComplete), value = Rate(lastRejected, lastMonth.Count) });
+        }
+        // A distributor (non-installer recipient) handled at most half as many hand-overs in the last 30 days as in the 30 before.
+        var activityEnd = to < today ? to : today;
+        foreach (var phone in matchingTransfers.Select(t => t.ToPhone).Concat(matchingTransfers.Select(t => t.FromPhone).OfType<string>()).Distinct()
+            .Where(phone => !(partnerByPhone.TryGetValue(phone, out var p) && p.Partner == PartnerStatus.Approved)))
+        {
+            int Moves(DateOnly a, DateOnly b) => matchingTransfers.Count(t => (t.ToPhone == phone || t.FromPhone == phone) && InRange(t.At, a, b));
+            int recent = Moves(activityEnd.AddDays(-29), activityEnd), earlier = Moves(activityEnd.AddDays(-59), activityEnd.AddDays(-30));
+            if (earlier >= 3 && recent <= earlier * .5)
+                alerts.Add(new { kind = "distributorDrop", subject = NameOf(phone), value = Math.Round(100 - 100.0 * recent / earlier) });
+        }
+        // The same VIN registered more than once for the same kind of film (rejected registrations ignored).
+        var duplicateVins = allWarranties.Where(w => w.Status != WarrantyStatus.Rejected && !string.IsNullOrWhiteSpace(w.Vin))
+            .GroupBy(w => (Vin: w.Vin.Trim().ToUpperInvariant(), w.Type)).Where(g => g.Count() > 1 && g.Any(w => codes.Contains(w.Code))).Count();
+        if (duplicateVins > 0) alerts.Add(new { kind = "duplicateVin", subject = "", value = (double)duplicateVins });
 
-        var old = scoped.Where(w => w.Installed >= compareFrom && w.Installed <= compareTo).ToList();
         var oldTransfers = matchingTransfers.Where(t => InRange(t.At, compareFrom, compareTo)).ToList();
         var oldRolls = oldTransfers.Select(t => t.RollId).ToHashSet();
         var oldConverted = oldRolls.Count(id => old.Any(w => w.RollId == id && oldTransfers.Any(t => t.RollId == id && DateOnly.FromDateTime(t.At) <= w.Installed)));

@@ -806,15 +806,17 @@ export interface StatsData {
   usage: { band: string; vehicles: number }[];
   installers: { phone: string; name: string; city?: string | null; country?: string | null; installations: number; approved: number; rejected: number; pending: number;
     claims: number; returns: number; meters: number; rolls: number; last30: number; approvalRate: number; complaintRate: number; score: number; tier: string;
+    performance: number; parts: Record<string, number | null>;
     address?: string | null; joinedAt?: string | null; status: string; latitude?: number | null; longitude?: number | null; customers: number; monthly: { month: string; installations: number }[] }[];
   distributors: { phone: string; name: string; country: string; city: string; kind: string; rolls: number; orders: number; installations: number; currentRolls: number; lastDelivery: string }[];
   byCountry: { country: string; installations: number; installers: number; meters: number; delivered: number }[];
-  byCity: { country: string; city: string; installations: number; installers: number; meters: number; delivered: number }[];
+  byCity: { country: string; city: string; installations: number; installers: number; meters: number; delivered: number; distributors: number;
+    previousInstallations: number; growth: number | null; latitude?: number | null; longitude?: number | null }[];
   alerts: { kind: string; subject: string; value: number }[];
   activity: { kind: string; at: string; subject: string; detail: string; reference: string }[];
   inventory: { partlyUsed: number; heldByStaff: number; voidRolls: number; remainingMeters: number; unknownLengths: number };
   dataQuality: { missingMeters: number; missingRoll: number; missingInstaller: number; mappedInstallers: number };
-  rules: { perApproved: number; perRejected: number; perReturn: number; tiers: Record<string, number> };
+  rules: { perApproved: number; perRejected: number; perReturn: number; tiers: Record<string, number>; weights: Record<string, number> };
   options: { countries: string[]; cities: { country: string; city: string }[]; models: { code: string; brand: string }[];
     installers: { phone: string; name: string }[]; distributors: { phone: string; name: string }[]; batches: string[]; makes: string[]; vehicles: { make: string; model: string }[] };
 }

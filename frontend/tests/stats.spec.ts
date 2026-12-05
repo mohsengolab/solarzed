@@ -6,7 +6,7 @@ const installer = (phone: string, name: string, installations: number): StatsDat
   phone, name, city: "Tehran", country: "IR", address: "Test workshop", joinedAt: "2026-01-01T00:00:00Z", status: "approved",
   latitude: 35.7, longitude: 51.4, customers: installations, installations, approved: installations, rejected: 0, pending: 0,
   claims: 0, returns: 0, meters: installations * 6, rolls: 1, last30: installations, approvalRate: 100, complaintRate: 0,
-  score: installations * 10, tier: "bronze", monthly: [{ month: "2026-09", installations: 1 }, { month: "2026-10", installations }],
+  score: installations * 10, tier: "bronze", performance: installations * 20, parts: { volume: 100, satisfaction: null, quality: 100, registration: 100, activity: 100 }, monthly: [{ month: "2026-09", installations: 1 }, { month: "2026-10", installations }],
 });
 const fixture: StatsData = {
   generatedAt: "2026-12-02T08:00:00Z", range: { from: "2026-09-01", to: "2026-10-31" },
@@ -24,12 +24,12 @@ const fixture: StatsData = {
   installers: [installer("+989120000001", "نصاب آزمایشی یک", 3), installer("+989120000002", "نصاب آزمایشی دو", 2)],
   distributors: [{ phone: "+989120000003", name: "نماینده آزمایشی", country: "IR", city: "Tehran", kind: "distributor", rolls: 1, orders: 2, installations: 5, currentRolls: 1, lastDelivery: "2026-10-01T00:00:00Z" }],
   byCountry: [{ country: "IR", installations: 5, installers: 2, meters: 30, delivered: 1 }],
-  byCity: [{ country: "IR", city: "Tehran", installations: 5, installers: 2, meters: 30, delivered: 1 }],
+  byCity: [{ country: "IR", city: "Tehran", installations: 5, installers: 2, meters: 30, delivered: 1, distributors: 1, previousInstallations: 4, growth: 25, latitude: 35.7, longitude: 51.4 }],
   alerts: [{ kind: "lowStock", subject: "1001", value: 1 }],
   activity: [{ kind: "installation", at: "2026-10-10T00:00:00Z", subject: "Toyota Camry", detail: "نصاب آزمایشی یک", reference: "W-TEST" }],
   inventory: { partlyUsed: 0, heldByStaff: 0, voidRolls: 0, remainingMeters: 30, unknownLengths: 0 },
   dataQuality: { missingMeters: 0, missingRoll: 0, missingInstaller: 0, mappedInstallers: 2 },
-  rules: { perApproved: 10, perRejected: -5, perReturn: -20, tiers: { silver: 100, gold: 500, platinum: 1000, diamond: 2000 } },
+  rules: { perApproved: 10, perRejected: -5, perReturn: -20, tiers: { silver: 100, gold: 500, platinum: 1000, diamond: 2000 }, weights: { volume: 30, satisfaction: 25, quality: 20, registration: 15, activity: 10 } },
   options: { countries: ["IR", "AE"], cities: [{ country: "IR", city: "Tehran" }, { country: "AE", city: "Dubai" }], models: [{ code: "1001", brand: "Solarzed Test" }],
     installers: [{ phone: "+989120000001", name: "نصاب آزمایشی یک" }, { phone: "+989120000002", name: "نصاب آزمایشی دو" }],
     distributors: [{ phone: "+989120000003", name: "نماینده آزمایشی" }], batches: ["B1"], makes: ["Toyota"], vehicles: [{ make: "Toyota", model: "Camry" }] },
@@ -88,7 +88,12 @@ test("all views, installer comparison, monthly drill-down and filtered exports",
   expect(bytes.toString()).toContain("نصاب آزمایشی یک");
   expect(bytes.toString()).not.toContain("نصاب آزمایشی دو");
   await page.getByRole("tab", { name: "تحلیل جغرافیایی" }).click();
-  await expect(page.getByLabel("نقشه عملکرد نصابان")).toBeVisible();
+  await expect(page.getByLabel("نقشه فروش و نصب")).toBeVisible();
+  await expect(page.getByRole("table").last()).toContainText("+۲۵٪");
+  await page.getByLabel("رنگ‌بندی نقشه").selectOption("growth");
+  await expect(page.getByText("بدون دوره قبل")).toBeVisible();
+  await expect(page.locator(".leaflet-interactive")).toHaveCount(1);
+  await page.getByLabel("رنگ‌بندی نقشه").selectOption("points");
   await expect(page.locator(".leaflet-interactive")).toHaveCount(2);
   await page.getByRole("tab", { name: "موجودی و کیفیت داده" }).click();
   await expect(page.getByRole("heading", { name: "کیفیت داده و شاخص‌های قابل توسعه" })).toBeVisible();
@@ -151,5 +156,19 @@ test("mobile RTL views stay within the viewport", async ({ page }) => {
   }
   await page.getByRole("tab", { name: "داشبورد مدیریتی", exact: true }).click();
   await page.screenshot({ path: "test-results/stats/overview-mobile.png", fullPage: true });
+  expect(errors).toEqual([]);
+});
+
+test("weighted ranking, new alert texts and drag-and-drop widget order", async ({ page }) => {
+  const { errors } = await setup(page);
+  await page.getByRole("tab", { name: "عملکرد نصابان", exact: true }).click();
+  await expect(page.getByText("رتبه بر اساس شاخص عملکرد")).toContainText("رضایت مشتری ۲۵٪");
+  await expect(page.getByRole("columnheader", { name: "شاخص عملکرد" })).toBeVisible();
+  await page.getByRole("tab", { name: "داشبورد مدیریتی", exact: true }).click();
+  await page.getByText("مقایسه دو دوره، نماهای ذخیره‌شده و چیدمان").click();
+  const chips = page.locator("span[draggable=true]");
+  await expect(chips.first()).toContainText("روند ماهانه");
+  await chips.nth(2).dragTo(chips.first());
+  await expect(chips.first()).toContainText("محصولات");
   expect(errors).toEqual([]);
 });
