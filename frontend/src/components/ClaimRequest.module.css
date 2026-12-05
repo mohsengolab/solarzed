@@ -28,3 +28,6 @@
   background: none; color: var(--sz-fg-2); font: 700 14px var(--sz-font); cursor: pointer;
 }
 .link { border: 0; background: none; padding: 0; color: var(--sz-teal); font: 700 13px var(--sz-font); cursor: pointer; text-decoration: underline; }
+.history { display: grid; gap: 8px; }
+.history h4 { margin: 0; font-size: 14px; color: var(--sz-fg); }
+.history ul { margin: 0; }

@@ -822,6 +822,7 @@ const fa: Record<string, string> = {
   "Warranty not found.": "گارانتی یافت نشد.",
   "This mobile number is not the one the warranty is registered to.": "این شماره موبایل همان شماره‌ای نیست که گارانتی به نام آن ثبت شده است.",
   "Add 1 to 6 photos of the problem.": "۱ تا ۶ عکس از مشکل اضافه کنید.",
+  "Your requests for this warranty": "درخواست‌های شما برای این گارانتی",
   "A request for this warranty is already being followed up. Solarzed will contact you.": "درخواستی برای این گارانتی در حال پیگیری است. سولارزد با شما تماس می‌گیرد.",
   "Send the form with the photos.": "فرم را همراه عکس‌ها ارسال کنید.",
   "Bronze": "برنز",

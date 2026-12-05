@@ -822,6 +822,7 @@ const ar: Record<string, string> = {
   "Warranty not found.": "لم يتم العثور على الضمان.",
   "This mobile number is not the one the warranty is registered to.": "رقم الجوال هذا ليس الرقم المسجّل عليه الضمان.",
   "Add 1 to 6 photos of the problem.": "أضف من 1 إلى 6 صور للمشكلة.",
+  "Your requests for this warranty": "طلباتك لهذا الضمان",
   "A request for this warranty is already being followed up. Solarzed will contact you.": "هناك طلب قيد المتابعة لهذا الضمان. ستتواصل معك سولارزد.",
   "Send the form with the photos.": "أرسل النموذج مع الصور.",
   "Bronze": "برونزي",

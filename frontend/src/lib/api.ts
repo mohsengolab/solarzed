@@ -711,7 +711,10 @@ export interface MyClaim {
   decisionNote?: string | null; requiredDocuments?: string | null; photos: number;
   createdAt: string; updatedAt: string; decidedAt?: string | null; closedAt?: string | null;
 }
-export function portalClaims() { return apiFetch<{ claims: MyClaim[] }>("/api/portal/claims"); }
+/** The signed-in owner's requests; with a warranty ref, only the requests on that warranty. */
+export function portalClaims(warrantyRef?: string) {
+  return apiFetch<{ claims: MyClaim[] }>("/api/portal/claims" + (warrantyRef ? `?ref=${encodeURIComponent(warrantyRef)}` : ""));
+}
 
 /** A customer claim on one of the installer's installations; a return (مرجوعی) has a negative penalty. */
 export interface InstallerReturn {

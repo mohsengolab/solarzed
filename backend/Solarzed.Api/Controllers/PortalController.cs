@@ -285,12 +285,16 @@ public class PortalController(PortalService portal, BoxTransferService transfers
     /// registered to their mobile, with where each one is and how it was decided. Costs and staff notes stay internal.
     /// </summary>
     [HttpGet("claims")]
-    public async Task<IActionResult> MyClaims()
+    public async Task<IActionResult> MyClaims([FromQuery(Name = "ref")] string? warrantyRef = null)
     {
         var me = await Me();
         if (me.Phone is not { } phone) return Ok(new { claims = Array.Empty<object>() });
         var variants = PortalService.PhoneVariants(phone);
-        var mine = await db.WarrantyRegistrations.AsNoTracking().Where(w => variants.Contains(w.Phone))
+        // Optional: only the requests on one warranty (the card the owner is looking at). Refs are not stable
+        // across calls, so the browser cannot filter them itself.
+        var only = warrantyRef is null ? null : Confidential.Unref(warrantyRef);
+        if (warrantyRef is not null && only is null) return Ok(new { claims = Array.Empty<object>() });
+        var mine = await db.WarrantyRegistrations.AsNoTracking().Where(w => variants.Contains(w.Phone) && (only == null || w.Code == only))
             .Select(w => new { w.Code, w.Make, w.Model, w.Plate, w.Type }).ToListAsync();
         var codes = mine.Select(w => w.Code).ToList();
         var rows = await db.WarrantyClaims.AsNoTracking().Where(c => codes.Contains(c.WarrantyCode))

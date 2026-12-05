@@ -86,4 +86,29 @@ public class CustomerClaimTests
         Assert.Equal(ClaimChannel.Website, claim.Channel);
         Assert.Single(db.ClaimPhotos);
     }
+
+    [Fact]
+    public async Task OwnerSeesDecisionsOnlyForTheWarrantyAsked()
+    {
+        using var db = await Seed();
+        db.WarrantyRegistrations.Add(new WarrantyRegistration
+        {
+            Code = "SZ-OTHER", Type = WarrantyType.Tint, Vin = "1HGCM82633A004353", Owner = "Owner", Phone = "+989120000000", Plate = "12B345",
+            Make = "Make", Model = "Model", FilmSerial = "S2", InvoiceNumber = "I2", Installed = new DateOnly(2026, 1, 1),
+            SellerName = "Seller", SellerPhone = "+989120000001", Installer = "Installer", Status = WarrantyStatus.Active,
+        });
+        db.WarrantyClaims.Add(new WarrantyClaim { Id = "C-1", WarrantyCode = "SZ-OWNED", Description = "Bubbles", Decision = ClaimDecision.Rejected, DecisionNote = "Scratched by the owner", Stage = ClaimStage.Closed });
+        db.WarrantyClaims.Add(new WarrantyClaim { Id = "C-2", WarrantyCode = "SZ-OTHER", Description = "Peeling" });
+        await db.SaveChangesAsync();
+        var portal = new PortalController(new PortalService(db, null!), null!, null!, db, null!)
+        {
+            ControllerContext = new() { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "1")], "test")) } },
+        };
+
+        static string[] Ids(IActionResult r) => JsonSerializer.SerializeToElement(Assert.IsType<OkObjectResult>(r).Value)
+            .GetProperty("claims").EnumerateArray().Select(c => c.GetProperty("Id").GetString()!).ToArray();
+        Assert.Equal(["C-1"], Ids(await portal.MyClaims(Confidential.Ref("SZ-OWNED", null))));
+        Assert.Equal(2, Ids(await portal.MyClaims()).Length);
+        Assert.Empty(Ids(await portal.MyClaims("not-a-ref")));
+    }
 }
