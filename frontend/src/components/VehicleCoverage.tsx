@@ -72,7 +72,7 @@ export default function VehicleCoverage({ items, title }: { items: CoverageItem[
   </section>;
 }
 
-type CarLike = { make: string; model: string; plate: string; status?: string };
+type CarLike = { make: string; model: string; plate: string; status?: string; installed?: string };
 
 /**
  * One vehicle at a time: with two or more vehicles on one mobile, a row of vehicle tabs picks which one is shown,
@@ -88,10 +88,9 @@ export function VehicleTabs<T extends CarLike>({ cars, children }: { cars: T[][]
     <p className={css.tabsLead}>{t("{n} vehicles have a Solarzed warranty. Pick a vehicle to see its coverage and cards.", { n: cars.length })}</p>
     <div className={css.tabs} role="tablist" aria-label={t("Vehicles")}>
       {cars.map((car, i) => <button key={i} type="button" role="tab" aria-selected={i === at} className={css.tab} onClick={() => setPicked(i)}>
-        <span className={css.tabKicker}>{t("Vehicle {n}", { n: i + 1 })}</span>
-        <b>{car[0].make} {car[0].model}</b>
+        <b dir="auto">{car[0].make} {car[0].model}</b>
         <span dir="ltr" className={css.tabPlate}>{car[0].plate}</span>
-        <small>{t(car.length === 1 ? "{n} warranty" : "{n} warranties", { n: car.length })}</small>
+        <small>{t(car.length === 1 ? "{n} warranty" : "{n} warranties", { n: car.length })}{car[0].installed && ` · ${t("installed {date}", { date: car[0].installed })}`}</small>
       </button>)}
     </div>
     <div role="tabpanel" className={css.tabPanel}>{children(cars[at])}</div>
@@ -104,7 +103,7 @@ export function areaNames(t: (s: string) => string, areas: string[]) {
   return areas.map(a => t(names.get(a) ?? a)).join(" · ");
 }
 
-type CardLike = { areas: string[]; type: "tint" | "ppf"; product?: string | null; status?: string };
+type CardLike = { areas: string[]; type: "tint" | "ppf"; product?: string | null; status?: string; installed?: string };
 
 /**
  * One warranty card at a time on a vehicle: when films were registered separately (e.g. the windshield and the side
@@ -120,7 +119,7 @@ export function CardTabs<T extends CardLike>({ cards, children }: { cards: T[]; 
     <p className={css.tabsLead}>{t("Each card covers the windows written on it. Pick a card to see it.")}</p>
     <div className={css.tabs} role="tablist" aria-label={t("Warranty cards")}>
       {cards.map((c, i) => <button key={i} type="button" role="tab" aria-selected={i === at} className={css.tab} onClick={() => setPicked(i)}>
-        <span className={css.tabKicker}>{t("Card {n}", { n: i + 1 })}</span>
+        {c.installed && <span className={css.tabKicker}>{t("installed {date}", { date: c.installed })}</span>}
         <b>{areaNames(t, c.areas) || (c.type === "ppf" ? t("Paint protection film") : t("Window film"))}</b>
         {c.product && <small dir="auto">{c.product}</small>}
       </button>)}
