@@ -52,7 +52,7 @@ export function filmLengthProblem(selected: string[], usedM: string, rollWidthCm
   return null;
 }
 
-/** rollWidthCm: the windshield is refused right on the tap when the roll is too narrow for it, with the reason under the map. */
+/** rollWidthCm: the windshield is refused right on the tap when the roll is too narrow for it, with the reason in a popup in the middle of the screen. */
 export default function CarWindows({ value, onChange, rollWidthCm }: {
   value: string[]; onChange: (next: string[]) => void; rollWidthCm?: number | null;
 }) {
@@ -99,6 +99,12 @@ export default function CarWindows({ value, onChange, rollWidthCm }: {
       })}
     </div>
     <p className={styles.summary} aria-live="polite"><b>{t("{n} of {total} windows selected", { n: selected.length, total: shown.length })}</b>{selected.length > 0 && <span>{selected.map(([, label]) => t(label)).join(" · ")}</span>}</p>
-    {warn && <p role="alert" className={styles.warn}>{warn}</p>}
+    {warn && <div className={styles.alertBackdrop} onClick={() => setWarn("")}>
+      <div role="alertdialog" aria-modal="true" className={styles.alertBox} onClick={e => e.stopPropagation()}>
+        <span className={styles.alertIcon} aria-hidden="true">!</span>
+        <p>{warn}</p>
+        <button type="button" autoFocus onClick={() => setWarn("")}>{t("Close")}</button>
+      </div>
+    </div>}
   </div>;
 }
