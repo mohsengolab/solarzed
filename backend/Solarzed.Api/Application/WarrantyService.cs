@@ -24,7 +24,8 @@ public record WarrantyPublic(
     string Plate, string FilmSerial, string InvoiceNumber, DateOnly Installed,
     string SellerName, string SellerPhoneMasked, string Installer,
     string[] Areas, string Status, string StatusLabel,
-    string? StatusNote, CoveragePublic? Coverage, string[] Flags, decimal? UsedLengthM = null, string? CardLink = null);
+    string? StatusNote, CoveragePublic? Coverage, string[] Flags, decimal? UsedLengthM = null, string? CardLink = null,
+    int? Rating = null, bool CanRate = false);
 
 public record WarrantyLimitedPublic(
     string Type, string Make, string Model, string Plate, string FilmSerial,
@@ -51,7 +52,7 @@ public static class WarrantyService
         ["windshield"] = 100,
         ["left-front"] = 80, ["right-front"] = 80, ["left-rear"] = 80, ["right-rear"] = 80,
         ["rear"] = 100,
-        ["sunroof"] = 0,
+        ["sunroof"] = 80,
     };
 
     /// <summary>The windshield needs film at least this wide (cm); a narrower roll cannot cover it.</summary>
@@ -127,7 +128,7 @@ public static class WarrantyService
         if (!DateOnly.TryParseExact(req.Installed, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.None, out var installed))
             return ("installed date invalid (YYYY-MM-DD)", null);
-        if (installed > DateOnly.FromDateTime(DateTime.UtcNow))
+        if (installed > IranTime.Today)
             return ("installed date cannot be in the future", null);
 
         var type = req.Type?.ToLower() == "ppf" ? WarrantyType.Ppf : WarrantyType.Tint;
@@ -237,7 +238,8 @@ public static class WarrantyService
             FilmSerial: w.FilmSerial, InvoiceNumber: w.InvoiceNumber, Installed: w.Installed,
             SellerName: w.SellerName, SellerPhoneMasked: spMasked, Installer: w.Installer,
             Areas: areas, Status: w.Status.ToString().ToLower(), StatusLabel: statusLabel,
-            StatusNote: statusNote, Coverage: coverage, Flags: [], UsedLengthM: w.UsedLengthM);
+            StatusNote: statusNote, Coverage: coverage, Flags: [], UsedLengthM: w.UsedLengthM,
+            Rating: w.Rating, CanRate: w.Status == WarrantyStatus.Active && w.InstallerPhone != null);
     }
 
     public static WarrantyCheckPublic ToCheck(WarrantyRegistration w)
@@ -264,6 +266,6 @@ public static class WarrantyService
             Status: w.Status.ToString().ToLower(), StatusLabel: statusLabel);
     }
 
-    public static DateOnly AddYears(DateOnly date, int years) =>
-        date.AddYears(years).AddDays(-1);  // N years − 1 day
+    public static DateOnly AddMonths(DateOnly date, int months) =>
+        date.AddMonths(months).AddDays(-1);  // N months − 1 day
 }

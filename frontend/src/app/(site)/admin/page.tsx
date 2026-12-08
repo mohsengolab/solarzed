@@ -6,7 +6,7 @@ import QRCode from "qrcode";
 import {
   adminLogin, adminLogout, adminSession, adminOverview, adminWarranties, adminDecision,
   adminRollsSearch, adminCreateRolls, adminUpdateRoll, adminDeleteRoll, adminRollHistory, type RollHistoryEvent, adminGetSettings, adminSaveSettings,
-  adminBoxLabels, managementFetch, ADMIN_UNAUTHORIZED, fa, FA_DATE,
+  adminBoxLabels, managementFetch, ADMIN_UNAUTHORIZED, fa, FA_DATE, IRAN_TZ,
 } from "@/lib/api";
 import styles from "./admin.module.css";
 import { backdropProps } from "@/components/backdrop";
@@ -697,15 +697,15 @@ function RollUsage({ r }: { r: { remainingM?: number | null; usedM?: number; len
   );
 }
 
-type RollRow = { id: string; number: number; lastTransfer?: RollTransferBrief | null; warehouseId?: number | null; holderUserId?: number | null; location?: RollLocation | null; rollNo?: string | null; cards: number; modelCode: string; type: string; batch: string; supplier: string; qc: string; status: string; installs: number; historyJson: string; receivedAt: string; widthCm?: number | null; lengthM?: number | null; remainingM?: number | null; usedM?: number };
-type SpecKey = "thicknessMil" | "vlt" | "irr" | "uv" | "tser" | "warrantyYears";
+type RollRow = { id: string; number: number; lastTransfer?: RollTransferBrief | null; warehouseId?: number | null; holderUserId?: number | null; location?: RollLocation | null; rollNo?: string | null; cards: number; modelCode: string; type: string; batch: string; supplier: string; qc: string; status: string; installs: number; historyJson: string; receivedAt: string; widthCm?: number | null; lengthM?: number | null; remainingM?: number | null; usedM?: number; maxInstalls?: number | null; finished?: boolean };
+type SpecKey = "thicknessMil" | "vlt" | "irr" | "uv" | "tser" | "warrantyMonths";
 const SPEC_FIELDS: { key: SpecKey; label: string; min: number; max: number; step: number; placeholder: string }[] = [
   { key: "thicknessMil", label: "ضخامت (Mil)", min: 0.1, max: 20, step: 0.1, placeholder: "مثلاً 2" },
   { key: "vlt", label: "VLT%", min: 0, max: 100, step: 1, placeholder: "عبور نور مرئی" },
   { key: "irr", label: "IRR% (950nm)", min: 0, max: 100, step: 1, placeholder: "رد مادون قرمز" },
   { key: "uv", label: "UV%", min: 0, max: 100, step: 1, placeholder: "رد UV" },
   { key: "tser", label: "TSER%", min: 0, max: 100, step: 1, placeholder: "رد کل انرژی خورشیدی" },
-  { key: "warrantyYears", label: "گارانتی (سال)", min: 1, max: 30, step: 1, placeholder: "مثلاً 7" },
+  { key: "warrantyMonths", label: "گارانتی (ماه)", min: 1, max: 360, step: 1, placeholder: "مثلاً 30" },
 ];
 const R_EMPTY = { location: "", q: "", model: "", type: "", qc: "", status: "", supplier: "", batch: "", receivedFrom: "", receivedTo: "", hasInstalls: "" };
 
@@ -737,7 +737,7 @@ function QcMark({ qc }: { qc: string }) {
 const ROLL_EVENT: Record<RollHistoryEvent["kind"], string> = {
   received: "دریافت در انبار", moved: "جابه‌جایی", card: "صدور کارت گارانتی", handover: "تحویل کارتن", install: "نصب روی خودرو", note: "یادداشت",
 };
-const faDateTime = (v: string) => new Date(v).toLocaleString(FA_DATE, { dateStyle: "medium", timeStyle: "short" });
+const faDateTime = (v: string) => new Date(v).toLocaleString(FA_DATE, { ...IRAN_TZ, dateStyle: "medium", timeStyle: "short" });
 
 /** One step of a roll's journey: what happened, from where to where, and when. */
 function RollHistoryItem({ h }: { h: RollHistoryEvent }) {
@@ -749,7 +749,7 @@ function RollHistoryItem({ h }: { h: RollHistoryEvent }) {
     <div className={styles.timelineHead}><b>{ROLL_EVENT[h.kind] ?? h.kind}</b><time dateTime={h.at}>{faDateTime(h.at)}</time></div>
     {route && <p>{route}</p>}
     {h.detail && <p className={styles.timelineDetail}>{h.kind === "received" && "بچ: "}<bdi>{h.detail}</bdi></p>}
-    {h.installed && <p className={styles.timelineDetail}>تاریخ نصب: {new Date(h.installed).toLocaleDateString(FA_DATE)}{h.status && <> · {fa(h.status)}</>}</p>}
+    {h.installed && <p className={styles.timelineDetail}>تاریخ نصب: {new Date(h.installed).toLocaleDateString(FA_DATE, IRAN_TZ)}{h.status && <> · {fa(h.status)}</>}</p>}
     {h.kind === "install" && <p className={styles.timelineDetail}>{h.status === "rejected" ? "رد گارانتی" : "تأییدیه گارانتی"}: {h.approvedBy ? <>اپراتور <bdi>{h.approvedBy}</bdi></> : h.status === "pending" ? "در انتظار بررسی" : "—"}</p>}
     {h.deliveredAt && <p className={styles.timelineDetail}>زمان تحویل: {faDateTime(h.deliveredAt)}</p>}
     {h.by && <p className={styles.timelineDetail}>ثبت توسط <bdi>{h.by}</bdi></p>}
@@ -759,7 +759,7 @@ function RollHistoryItem({ h }: { h: RollHistoryEvent }) {
 function RollsPanel() {
   const can = useCan();
   const seesCodes = can("codes.view");
-  const [form, setForm] = useState({ modelCode: "", type: "tint", batch: "", supplier: "", qc: "pending", widthCm: "", lengthM: "", warehouseId: "" });
+  const [form, setForm] = useState({ modelCode: "", type: "tint", batch: "", supplier: "", qc: "pending", widthCm: "", lengthM: "", maxInstalls: "", warehouseId: "" });
   // Location choices: warehouses (for receipt and moves) and system users (who can hold a roll).
   const [locations, setLocations] = useState<{ warehouses: { id: number; name: string }[]; users: { id: number; name: string }[] }>({ warehouses: [], users: [] });
   const [editLocation, setEditLocation] = useState("");
@@ -832,8 +832,8 @@ function RollsPanel() {
     try {
       await adminUpdateRoll(edit.id || String(edit.number), {
         qc: edit.qc, status: edit.status, note,
-        batch: edit.batch, supplier: edit.supplier, widthCm: edit.widthCm ?? null, lengthM: edit.lengthM ?? null, rollNo: edit.rollNo ?? "", location: editLocation,
-        ...(moving ? { transferInfo, deliveredAt: deliveredAt ? new Date(deliveredAt).toISOString() : null } : {}),
+        batch: edit.batch, supplier: edit.supplier, widthCm: edit.widthCm ?? null, lengthM: edit.lengthM ?? null, maxInstalls: edit.maxInstalls ?? null, rollNo: edit.rollNo ?? "", location: editLocation,
+        ...(moving ? { transferInfo, deliveredAt: deliveredAt ? new Date(`${deliveredAt}+03:30`).toISOString() : null } : {}),
       });
       list.reload(); setEdit(null); setMsg("موجودی به‌روزرسانی شد.");
     }
@@ -853,7 +853,7 @@ function RollsPanel() {
     try {
       const num = (v: string) => (v.trim() === "" ? null : Number(v));
       if (!selectedProduct) { setMsg("مدل فیلم را انتخاب کنید."); return; }
-      const made = await adminCreateRolls({ ...form, modelCode: selectedProduct.code, quantity: rollNos.length || 1, rollNos, widthCm: num(form.widthCm), lengthM: num(form.lengthM), warehouseId: receiveWarehouse ? Number(receiveWarehouse) : null }) as { id: string | null; number: number }[];
+      const made = await adminCreateRolls({ ...form, modelCode: selectedProduct.code, quantity: rollNos.length || 1, rollNos, widthCm: num(form.widthCm), lengthM: num(form.lengthM), maxInstalls: num(form.maxInstalls), warehouseId: receiveWarehouse ? Number(receiveWarehouse) : null }) as { id: string | null; number: number }[];
       const ids = made.map(r => r.id ?? `#${r.number}`);
       setRollNos([]);
       setMsg(`${ids.length.toLocaleString("fa-IR")} رول ساخته شد: ${ids.join("، ")}`);
@@ -875,7 +875,7 @@ function RollsPanel() {
     try {
       const all = await adminRollsSearch<RollRow>(list.exportQuery);
       downloadExcel("rolls", all.items, [["number", "#"], ["id", "Serial Number"], ["rollNo", "ROLL NO"], ["modelCode", "مدل"], ["type", "نوع"], ["batch", "Batch"], ["supplier", "تأمین‌کننده"],
-        ["widthCm", "عرض (cm)"], ["lengthM", "طول (m)"], ["remainingM", "متراژ مانده (m)"], ["usedM", "مصرف‌شده (m)"], ["qc", "QC"], ["status", "وضعیت"], ["installs", "نصب‌ها"], ["receivedAt", "دریافت"]]);
+        ["widthCm", "عرض (cm)"], ["lengthM", "طول (m)"], ["remainingM", "متراژ مانده (m)"], ["usedM", "مصرف‌شده (m)"], ["qc", "QC"], ["status", "وضعیت"], ["installs", "نصب‌ها"], ["maxInstalls", "تعداد مجاز نصب"], ["receivedAt", "دریافت"]]);
     } catch (e) { setMsg(fa(errorText(e, "خروجی ناموفق بود."))); }
   }
 
@@ -934,6 +934,10 @@ function RollsPanel() {
               <input type="number" required min="1" max="10000" step="0.1" placeholder="مثلاً 30" value={form.lengthM} dir="ltr"
                 onChange={e => setForm(p => ({ ...p, lengthM: e.target.value }))} />
             </label>
+            <label>تعداد مجاز نصب (حداکثر خودرو برای هر رول)
+              <input type="number" required min="1" max="1000" step="1" inputMode="numeric" placeholder="مثلاً 8" value={form.maxInstalls} dir="ltr"
+                onChange={e => setForm(p => ({ ...p, maxInstalls: e.target.value }))} />
+            </label>
           </div>
           <div>
             <SerialInput label="ROLL NO (بارکد کارخانه روی کارتن؛ با بارکدخوان، تایپ یا فایل اکسل)" value={rollNos} onChange={setRollNos} />
@@ -961,7 +965,7 @@ function RollsPanel() {
           <optgroup label="انبارها">{locations.warehouses.map(w => <option key={w.id} value={`warehouse:${w.id}`}>{w.name}</option>)}</optgroup>
           <optgroup label="دست کاربر">{locations.users.map(u => <option key={u.id} value={`user:${u.id}`}>{u.name}</option>)}</optgroup>
         </select></label>
-        <label>فیلتر وضعیت انبار<select value={f.status} onChange={set("status")}><option value="">هر وضعیت</option><option value="instock">موجود در انبار</option><option value="shipped">ارسال شده</option><option value="consumed">مصرف شده</option><option value="void">باطل</option></select></label>
+        <label>فیلتر وضعیت انبار<select value={f.status} onChange={set("status")}><option value="">هر وضعیت</option><option value="instock">موجود در انبار</option><option value="shipped">ارسال شده</option><option value="consumed">تمام شده</option><option value="void">باطل</option></select></label>
         <label>Batch شامل<input value={f.batch} onChange={set("batch")} /></label>
         <label>تأمین‌کننده شامل<input value={f.supplier} onChange={set("supplier")} /></label>
         <label>دریافت از<input type="date" value={f.receivedFrom} onChange={set("receivedFrom")} /></label>
@@ -971,7 +975,7 @@ function RollsPanel() {
       {list.error && <p role="alert" className={styles.errorText}>{list.error}</p>}
       <div className={`${styles.card} ${styles.rollsCard}`}>
         <table className={`${styles.table} ${styles.tableCompact} ${seesCodes ? "" : styles.noCodes} ${list.loading ? styles.tableBusy : ""}`}>
-          <thead><tr><SortTh column="number" label="#" {...sortProps} /><th>QR</th><SortTh column="id" label="Serial Number" {...sortProps} /><SortTh column="rollNo" label="ROLL NO" {...sortProps} /><SortTh column="modelCode" label="مدل" {...sortProps} /><SortTh column="type" label="نوع" {...sortProps} />
+          <thead><tr><SortTh column="number" label="#" {...sortProps} /><th>Item</th><SortTh column="id" label="Serial Number" {...sortProps} /><SortTh column="rollNo" label="ROLL NO" {...sortProps} /><SortTh column="modelCode" label="مدل" {...sortProps} /><SortTh column="type" label="نوع" {...sortProps} />
             <SortTh column="batch" label="Batch" {...sortProps} /><th>ابعاد</th><th>مصرف‌شده / کل</th><SortTh column="qc" label="QC" {...sortProps} />
             <th>لوکیشن</th><th>نصب‌ها</th><SortTh column="receivedAt" label="دریافت" {...sortProps} /><th>عملیات</th></tr></thead>
           <tbody>
@@ -991,9 +995,9 @@ function RollsPanel() {
                 <td style={{ whiteSpace: "nowrap" }}><RollUsage r={r} /></td>
                 <td><QcMark qc={r.qc} /></td>
                 <td><LocationCell loc={r.location} />{r.lastTransfer?.deliveredAt && <small style={{ display: "block", opacity: .7 }} title={`${r.lastTransfer.from || "نامشخص"} ← ${r.lastTransfer.to || "نامشخص"}${r.lastTransfer.info ? ` · ${r.lastTransfer.info}` : ""}`}>
-                  تحویل {new Date(r.lastTransfer.deliveredAt).toLocaleString(FA_DATE, { dateStyle: "short", timeStyle: "short" })}</small>}{r.status !== "instock" && <small style={{ display: "block", opacity: .7 }}>{fa(r.status)}</small>}</td>
-                <td>{r.installs.toLocaleString("fa-IR")}</td>
-                <td>{new Date(r.receivedAt).toLocaleDateString(FA_DATE)}</td>
+                  تحویل {new Date(r.lastTransfer.deliveredAt).toLocaleString(FA_DATE, { ...IRAN_TZ, dateStyle: "short", timeStyle: "short" })}</small>}{r.finished && r.status !== "void" ? <small style={{ display: "block", color: "var(--sz-red)" }}>تمام شده</small> : r.status !== "instock" && <small style={{ display: "block", opacity: .7 }}>{fa(r.status)}</small>}</td>
+                <td>{r.installs.toLocaleString("fa-IR")}{r.maxInstalls != null && <small style={{ opacity: .7 }}> از {r.maxInstalls.toLocaleString("fa-IR")}</small>}</td>
+                <td>{new Date(r.receivedAt).toLocaleDateString(FA_DATE, IRAN_TZ)}</td>
                 <td><div className={styles.rowActions}>
                   <button type="button" className={`${styles.ghost} ${styles.iconBtn}`} title="تاریخچه" aria-label={`تاریخچه رول ${r.number}`} onClick={() => openHistory(r)}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
@@ -1027,7 +1031,7 @@ function RollsPanel() {
         {moving && <fieldset className={styles.row2} style={{ border: "1px dashed var(--sz-teal)", borderRadius: 8, padding: 10, margin: 0, minWidth: 0 }}>
           <legend style={{ padding: "0 6px", fontSize: 13 }}>اطلاعات جابه‌جایی</legend>
           <label>نحوه ارسال (باربری، راننده، شماره بارنامه…)<input maxLength={500} value={transferInfo} onChange={e => setTransferInfo(e.target.value)} placeholder="مثلاً باربری البرز، بارنامه ۱۲۳۴" /></label>
-          <label>زمان تحویل<input type="datetime-local" dir="ltr" value={deliveredAt} onChange={e => setDeliveredAt(e.target.value)} /></label>
+          <label>زمان تحویل (به وقت ایران)<input type="datetime-local" dir="ltr" value={deliveredAt} onChange={e => setDeliveredAt(e.target.value)} /></label>
         </fieldset>}
         <label>وضعیت انبار<select value={edit.status} onChange={e => setEdit({ ...edit, status: e.target.value })}>{["instock", "shipped", "consumed", "void"].map(v => <option key={v} value={v}>{fa(v)}</option>)}</select></label>
         {!seesCodes && <p style={{ margin: 0, fontSize: 13, opacity: .75 }}>شما فقط لوکیشن و وضعیت را تغییر می‌دهید.</p>}
@@ -1042,6 +1046,8 @@ function RollsPanel() {
             onChange={e => setEdit({ ...edit, widthCm: e.target.value === "" ? null : Number(e.target.value) })} /></label>
           <label>طول (متر)<input type="number" min={1} max={10000} step="0.1" value={edit.lengthM ?? ""} dir="ltr"
             onChange={e => setEdit({ ...edit, lengthM: e.target.value === "" ? null : Number(e.target.value) })} /></label>
+          <label>تعداد مجاز نصب<input type="number" min={1} max={1000} step={1} required={edit.maxInstalls != null && seesCodes} value={edit.maxInstalls ?? ""} placeholder="بدون محدودیت" dir="ltr"
+            onChange={e => setEdit({ ...edit, maxInstalls: e.target.value === "" ? null : Number(e.target.value) })} /></label>
         </fieldset>
         <label>یادداشت تغییر<textarea maxLength={1000} value={note} onChange={e => setNote(e.target.value)} /></label>
         <div className={styles.filters}>

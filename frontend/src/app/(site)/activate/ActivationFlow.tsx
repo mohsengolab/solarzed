@@ -6,12 +6,13 @@ import { inspectBox, completeActivation, installerActivation, ActivationInfo, Po
 import PhotoPicker, { photosComplete } from "@/components/PhotoPicker";
 import PortalSignIn from "@/components/PortalSignIn";
 import ScanButton from "@/components/ScanButton";
-import { makeT, type T } from "@/lib/i18n";
+import { warrantyTerm, makeT, type T } from "@/lib/i18n";
 import { useLang, useT } from "@/lib/i18n/client";
 import CarWindows, { DEFAULT_WINDOWS, PANEL_LABELS, filmLengthProblem } from "./CarWindows";
 import styles from "./activate.module.css";
-import { countryFromText, countryOfPhone, formatPhone, isValidMobile, toE164 } from "@/lib/countries";
+import { countryFromText, countryOfPhone, findCountry, formatPhone, isValidMobile, toE164 } from "@/lib/countries";
 import PhoneInput from "@/components/PhoneInput";
+import CountrySelect from "@/components/CountrySelect";
 import type { CountryCode } from "libphonenumber-js/mobile";
 
 const panels = ["hood", "front-bumper", "roof", "trunk", "rear-bumper", "left-front-fender", "right-front-fender", "left-doors", "right-doors", "left-rear-quarter", "right-rear-quarter", "mirrors"];
@@ -81,7 +82,9 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
   // The customer usually lives where the installer works: start from the installer's own country.
   const customerCountry: CountryCode = phoneCountry ?? countryFromText(user?.country)?.code ?? countryOfPhone(user?.phone) ?? "IR";
   const customerMobile = toE164(customerPhone, customerCountry);
-  const [country, setCountry] = useState("");
+  // Where the vehicle was fitted; the installer's own country until another is picked.
+  const [country, setCountry] = useState<CountryCode | null>(null);
+  const installCountry: CountryCode = country ?? countryFromText(user?.country)?.code ?? countryOfPhone(user?.phone) ?? "IR";
   const [photos, setPhotos] = useState<PhotoSet>([]);
 
   const open = useCallback(async (code: string) => {
@@ -115,10 +118,11 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
       const registration = { ...form, installer: installer ? (user.shopName ?? "") : form.installer, phone: installer ? customerMobile : user.phone, type: info.type, filmSerial: info.id, windows: info.type === "tint" ? areas : undefined,
         panels: info.type === "ppf" ? areas : undefined };
       const completed = installer
-        ? await installerActivation(token, registration, used, customerMobile, country || user.country || "", photos, customerEmail.trim())
+        ? await installerActivation(token, registration, used, customerMobile, findCountry(installCountry)?.names.en ?? installCountry, photos, customerEmail.trim())
         : await completeActivation(token, registration, used);
       setResult(completed);
-      setInfo({ ...info, activated: true, canRegister: true, remainingLengthM: completed.remainingLengthM });
+      // The roll may just have reached its allowed number of installations.
+      setInfo(await inspectBox(token).catch(() => ({ ...info, activated: true, canRegister: true, remainingLengthM: completed.remainingLengthM })));
       onDone?.();
     } catch (ex) { setError(ex instanceof Error ? t(ex.message) : t("Activation failed.")); }
     finally { setBusy(false); }
@@ -130,7 +134,7 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
       <dt>{t("Serial Number")}</dt><dd><code dir="ltr">{info.id}</code></dd>
       {info.remainingLengthM != null && <><dt>{t("Remaining roll length")}</dt><dd>{t("{n} m", { n: info.remainingLengthM })}</dd></>}
     </dl>
-    <span>{t("{n}-year film warranty", { n: info.filmYears })}</span>
+    <span>{t("Film warranty")}: {warrantyTerm(t, info.filmMonths)}</span>
   </div>;
 
   if (result) return <section aria-live="polite">
@@ -153,7 +157,7 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
     {!info && <form noValidate onSubmit={event => { event.preventDefault(); const problem = serialProblem(typed, t); if (problem) setError(problem); else void open(typed.trim()); }}>
       {installer
         ? <p>{t("Scan the QR on the warranty card inside the carton, or type the Serial Number printed under it.")}</p>
-        : <p>{t("Your Solarzed installer registers the warranty for your mobile and you receive your gold warranty card by SMS.")}</p>}
+        : <p>{t("Your Solarzed installer registers the warranty for your mobile and you receive your gold warranty card by SMS.")} {t("For products with a serial warranty, enter the Serial Number and activate it yourself.")}</p>}
       <label>{t("Serial Number")}
         <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <input dir="ltr" required style={{ flex: "1 1 200px" }} placeholder={t("e.g. {example}", { example: "SZ-CPT30614374-2611-4827153-ABC" })} autoComplete="off" spellCheck={false} autoCapitalize="characters"
@@ -171,8 +175,9 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
       {checked && !user && <PortalSignIn smsAvailable={info.smsAvailable} onSignedIn={signedIn => { onUser(signedIn); void open(token); }}
         intro={info.activated ? t("Sign in with the mobile used for the first vehicle to see whether this roll has film left.") : t("Sign in with your mobile number. We send you a code by SMS; the warranty is registered to this mobile.")} />}
       {user && !user.phone && <p role="status" className={styles.error}>{t("Your account has no verified mobile number yet. Add one in your profile first — warranty cards are registered to a mobile number.")} <Link href="/account#profile">{t("Go to profile")}</Link></p>}
-      {!info.activated && !info.canRegister && <p role="status">{t("This roll is not in your account yet. Ask your seller to transfer its ROLL NO to your mobile; then you can register the warranty.")}</p>}
-      {user?.phone && info.activated && !info.canRegister && <p role="status">{t("This roll is registered to another installer account.")} <Link href="/account#warranty">{t("View my warranties")}</Link></p>}
+      {info.limitReached && <p role="status" className={styles.error}>{t("This roll has reached its allowed number of installations.")}</p>}
+      {!info.limitReached && !info.activated && !info.canRegister && <p role="status">{t("This roll is not in your account yet. Ask your seller to transfer its ROLL NO to your mobile; then you can register the warranty.")}</p>}
+      {!info.limitReached && user?.phone && info.activated && !info.canRegister && <p role="status">{t("This roll is registered to another installer account.")} <Link href="/account#warranty">{t("View my warranties")}</Link></p>}
       {user?.phone && info.canRegister && <form onSubmit={activate}>
         {installer
           ? <p>{t("Installer")}: <b>{user.shopName}</b> (<span dir="ltr">{formatPhone(user.phone)}</span>). {t("Enter the customer's details and the installation photos. The warranty is registered to the customer's mobile and becomes active after the counter approves the photos.")}</p>
@@ -180,7 +185,7 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
         {user.partner === "pending" && <p role="status">{t("Your installer application is waiting for approval. Until then, this card registers as your own warranty.")}</p>}
         {installer && <div className={styles.grid}>
           <PhoneInput label={t("Customer mobile")} country={customerCountry} onCountry={setPhoneCountry} value={customerPhone} onChange={setCustomerPhone} />
-          <label>{t("Country of installation")}<input maxLength={100} placeholder={user.country ?? t("Iran")} value={country} onChange={event => setCountry(event.target.value)} /></label>
+          <div style={{ display: "grid", gap: 8, alignContent: "start" }}><span>{t("Country of installation")}</span><CountrySelect value={installCountry} onChange={setCountry} label={t("Country of installation")} /></div>
         </div>}
         {installer && <p />}
         <div className={styles.grid}>{fields.filter(([key]) => !(installer && key === "installer")).map(([key, label, max]) => <label key={key}>{installer && key === "owner" ? t("Customer full name") : key === "invoiceNumber" ? t("Invoice number (optional)") : t(label)}<input required={key !== "invoiceNumber"} maxLength={max} value={form[key]} type={key === "installed" ? "date" : "text"} autoComplete={key === "owner" ? "name" : "off"} onChange={event => setForm(value => ({ ...value, [key]: event.target.value }))} /></label>)}

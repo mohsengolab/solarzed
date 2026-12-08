@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { adminWarranties, adminRollsSearch, managementFetch, qs, fa, FA_DATE, type Paged } from "@/lib/api";
+import { adminWarranties, adminRollsSearch, managementFetch, qs, fa, FA_DATE, IRAN_TZ, type Paged } from "@/lib/api";
 import s from "./admin.module.css";
 import { usePaged, SortTh, Pager, FilterBar, countActive, downloadExcel, errorText } from "./AdminKit";
 import { formatPhone } from "@/lib/countries";
@@ -30,7 +30,7 @@ function rangeOf(p: Preset): { from: string; to: string } {
   }
 }
 
-const shownDate = (v: string) => v ? new Date(`${v}T00:00:00`).toLocaleDateString(FA_DATE) : "";
+const shownDate = (v: string) => v ? new Date(`${v}T12:00:00Z`).toLocaleDateString(FA_DATE, IRAN_TZ) : "";
 
 function DateRange({ preset, from, to, onChange, label }: {
   preset: Preset; from: string; to: string; label: string; onChange: (v: { preset: Preset; from: string; to: string }) => void;
@@ -108,7 +108,7 @@ export function ReportWarranties() {
     try {
       const rows = await loadAll(load, filters, list.sort);
       downloadExcel("warranty-report", rows.map(w => ({ ...w, status: W_STATUS[w.status] ?? w.status, type: TYPE[w.type] ?? w.type,
-        createdAt: w.createdAt ? new Date(w.createdAt).toLocaleDateString(FA_DATE) : "" })), [
+        createdAt: w.createdAt ? new Date(w.createdAt).toLocaleDateString(FA_DATE, IRAN_TZ) : "" })), [
         ["code", "کد گارانتی"], ["status", "وضعیت"], ["type", "نوع محصول"], ["owner", "مالک"], ["phone", "موبایل"],
         ["make", "برند خودرو"], ["model", "مدل خودرو"], ["vin", "VIN"], ["plate", "پلاک"], ["filmSerial", "ROLL NO"],
         ["usedLengthM", "مصرف (متر)"], ["invoiceNumber", "شماره فاکتور"], ["installer", "نصاب / فروشنده"], ["country", "کشور"],
@@ -163,7 +163,7 @@ export function ReportWarranties() {
             <td><span className={s.badge} data-tone={w.status}>{W_STATUS[w.status] ?? w.status}</span></td>
             <td>{TYPE[w.type] ?? w.type}</td><td>{w.owner}</td><td dir="ltr">{formatPhone(w.phone)}</td><td>{w.make} {w.model}</td><td dir="ltr">{w.plate}</td>
             <td><code dir="ltr">{w.filmSerial}</code></td><td>{w.installer}</td><td>{w.installed}</td><td>{w.filmEnds ?? "—"}</td>
-            <td>{w.createdAt ? new Date(w.createdAt).toLocaleDateString(FA_DATE) : "—"}</td>
+            <td>{w.createdAt ? new Date(w.createdAt).toLocaleDateString(FA_DATE, IRAN_TZ) : "—"}</td>
           </tr>)}
         </tbody></table>
         {!list.loading && list.items.length === 0 && <p className={s.empty}>در این بازه و با این فیلترها گارانتی‌ای ثبت نشده است.</p>}
@@ -205,7 +205,7 @@ export function ReportRolls() {
     try {
       const rows = await loadAll(load, filters, list.sort);
       downloadExcel("roll-report", rows.map(r => ({ ...r, type: TYPE[r.type] ?? r.type, status: R_STATUS[r.status] ?? r.status, qc: QC[r.qc] ?? r.qc,
-        where: where(r), receivedAt: r.receivedAt ? new Date(r.receivedAt).toLocaleDateString(FA_DATE) : "" })), [
+        where: where(r), receivedAt: r.receivedAt ? new Date(r.receivedAt).toLocaleDateString(FA_DATE, IRAN_TZ) : "" })), [
         ["number", "#"], ["id", "Serial Number"], ["rollNo", "ROLL NO"], ["modelCode", "محصول"], ["type", "نوع"], ["batch", "Batch"],
         ["supplier", "تأمین‌کننده"], ["qc", "کنترل کیفیت"], ["status", "وضعیت انبار"], ["where", "محل / دارنده"],
         ["widthCm", "عرض (سانتی‌متر)"], ["lengthM", "طول (متر)"], ["usedM", "مصرف‌شده (متر)"], ["remainingM", "باقی‌مانده (متر)"],
@@ -257,7 +257,7 @@ export function ReportRolls() {
             <td><span className={s.badge} data-tone={r.qc}>{QC[r.qc] ?? r.qc}</span></td><td>{R_STATUS[r.status] ?? r.status}</td>
             <td>{where(r) || "—"}</td>
             <td dir="ltr">{r.lengthM != null ? `${r.lengthM} / ${r.remainingM ?? "—"}` : "—"}</td>
-            <td>{fa(String(r.installs))}</td><td>{r.receivedAt ? new Date(r.receivedAt).toLocaleDateString(FA_DATE) : "—"}</td>
+            <td>{fa(String(r.installs))}</td><td>{r.receivedAt ? new Date(r.receivedAt).toLocaleDateString(FA_DATE, IRAN_TZ) : "—"}</td>
           </tr>)}
         </tbody></table>
         {!list.loading && list.items.length === 0 && <p className={s.empty}>در این بازه و با این فیلترها رولی ثبت نشده است.</p>}

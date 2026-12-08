@@ -112,16 +112,60 @@ public class BoxLabelTests
     }
 
     [Fact]
+    public async Task ASerialWarrantyIsActivatedByTheBuyerWithoutATransferUpToTheAllowedInstalls()
+    {
+        using var f = new Fixture();
+        f.Db.Products.Add(new Product { Code = "TEST", Name = "Test film", Type = WarrantyType.Tint, WarrantyMonths = 30, WarrantyMode = WarrantyMode.Serial });
+        var roll = await f.Db.Rolls.SingleAsync();
+        roll.Status = RollStatus.InStock; roll.MaxInstalls = 1;   // never transferred, no card issued
+        await f.Db.SaveChangesAsync();
+
+        var info = await f.Service.Info(Serial);
+        Assert.True(info.Released && info.CanRegister);
+        Assert.Equal(30, info.FilmMonths);
+        Assert.Empty(f.Db.BoxLabels);   // a look-up never issues the card
+
+        await f.Service.Activate(new ActivateBoxRequest(Serial, Registration(), 30m), Customer);
+        var w = await f.Db.WarrantyRegistrations.SingleAsync();
+        Assert.Equal(WarrantyStatus.Active, w.Status);
+        Assert.Equal(DateOnly.Parse("2028-07-14"), w.FilmEnds);
+        Assert.Equal(RollStatus.Shipped, roll.Status);
+
+        Assert.True((await f.Service.Info(Serial, Customer)).LimitReached);
+        await Error(409, () => f.Service.Activate(new ActivateBoxRequest(Serial, Registration() with { Vin = "JTDBE32K123456780" }, 30m), Customer));
+    }
+
+    [Fact]
+    public async Task ATrackedRollStillNeedsTheTransferAndStopsAtTheAllowedInstalls()
+    {
+        using var f = new Fixture();
+        f.Db.Products.Add(new Product { Code = "TEST", Name = "Test film", Type = WarrantyType.Tint });
+        (await f.Db.Rolls.SingleAsync()).MaxInstalls = 1;
+        await f.Db.SaveChangesAsync();
+        var (label, _) = await f.Issue();
+        var partner = await Partner(f);
+        await Error(403, () => f.Service.Activate(new ActivateBoxRequest(Serial, Registration(), 30m, Customer), Installer, partner, Photos()));
+        await f.GiveTo(label.Id, Installer);
+        await f.Service.Activate(new ActivateBoxRequest(Serial, Registration(), 30m, Customer), Installer, partner, Photos());
+        var second = new ActivateBoxRequest(Serial, Registration() with { Vin = "JTDBE32K123456780" }, 30m, Customer);
+        await Error(409, () => f.Service.Activate(second, Installer, partner, Photos()));
+        // A rejected installation frees its place.
+        (await f.Db.WarrantyRegistrations.SingleAsync()).Status = WarrantyStatus.Rejected;
+        await f.Db.SaveChangesAsync();
+        await f.Service.Activate(second, Installer, partner, Photos());
+    }
+
+    [Fact]
     public async Task TheProductsOwnWarrantyYearsWinOverTheCardsStoredPeriod()
     {
         using var f = new Fixture();
         var (label, _) = await f.Issue();   // issued while Settings said 5 years
         var partner = await Partner(f);
         await f.GiveTo(label.Id, Installer);
-        Assert.Equal(5, (await f.Service.Info(Serial, Installer, installer: true)).FilmYears);
-        f.Db.Products.Add(new Product { Code = "TEST", Name = "Test film", Type = WarrantyType.Tint, WarrantyYears = 7 });
+        Assert.Equal(60, (await f.Service.Info(Serial, Installer, installer: true)).FilmMonths);
+        f.Db.Products.Add(new Product { Code = "TEST", Name = "Test film", Type = WarrantyType.Tint, WarrantyMonths = 84 });
         await f.Db.SaveChangesAsync();
-        Assert.Equal(7, (await f.Service.Info(Serial, Installer, installer: true)).FilmYears);
+        Assert.Equal(84, (await f.Service.Info(Serial, Installer, installer: true)).FilmMonths);
         await f.Service.Activate(new ActivateBoxRequest(Serial, Registration(), 30m, Customer), Installer, partner, Photos());
         Assert.Equal(DateOnly.Parse("2033-01-14"), (await f.Db.WarrantyRegistrations.SingleAsync()).FilmEnds);
     }

@@ -174,7 +174,7 @@ namespace Solarzed.Api.Migrations
                         .HasMaxLength(4)
                         .HasColumnType("nvarchar(4)");
 
-                    b.Property<int>("FilmYears")
+                    b.Property<int>("FilmMonths")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("HeldSince")
@@ -556,7 +556,10 @@ namespace Solarzed.Api.Migrations
                     b.Property<int?>("Vlt")
                         .HasColumnType("int");
 
-                    b.Property<int?>("WarrantyYears")
+                    b.Property<int>("WarrantyMode")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("WarrantyMonths")
                         .HasColumnType("int");
 
                     b.HasKey("Code");
@@ -602,6 +605,9 @@ namespace Solarzed.Api.Migrations
 
                     b.Property<decimal?>("LengthM")
                         .HasColumnType("decimal(7,2)");
+
+                    b.Property<int?>("MaxInstalls")
+                        .HasColumnType("int");
 
                     b.Property<string>("ModelCode")
                         .IsRequired()
@@ -1067,6 +1073,9 @@ namespace Solarzed.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("Rating")
+                        .HasColumnType("int");
 
                     b.Property<string>("ReviewNote")
                         .HasMaxLength(500)

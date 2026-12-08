@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { adminTickets, adminTicketDetail, adminTicketReply, adminTicketClose, adminTicketOpen, fa, FA_DATE, type AdminTicketRow, type AdminTicketDetail } from "@/lib/api";
+import { adminTickets, adminTicketDetail, adminTicketReply, adminTicketClose, adminTicketOpen, fa, FA_DATE, IRAN_TZ, type AdminTicketRow, type AdminTicketDetail } from "@/lib/api";
 import s from "./admin.module.css";
 import { usePaged, SortTh, Pager, FilterBar, countActive, errorText } from "./AdminKit";
 import { useCan } from "./RolesPanel";
@@ -9,7 +9,7 @@ import { formatPhone } from "@/lib/countries";
 
 const T_EMPTY = { q: "" };
 const DEPARTMENT: Record<string, string> = { support: "پشتیبانی", sales: "فروش" };
-const date = (value: string) => new Date(value).toLocaleString(FA_DATE);
+const date = (value: string) => new Date(value).toLocaleString(FA_DATE, IRAN_TZ);
 
 /** Support inbox: every ticket shows who is writing (mobile, name, profile) — never masked. */
 export default function TicketsPanel() {

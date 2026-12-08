@@ -41,11 +41,17 @@ export function translate(lang: Lang, text: string, vars?: Vars): string {
 
 export const makeT = (lang: Lang): T => (text, vars) => translate(lang, text, vars);
 
-/** Date-only and date-and-time formatting in the visitor's language. */
+/** A warranty period given in months: whole years read as years ("7 years"), anything else as months ("30 months"). */
+export const warrantyTerm = (t: T, months: number) => months % 12 === 0
+  ? t(months === 12 ? "{n} year" : "{n} years", { n: months / 12 })
+  : t(months === 1 ? "{n} month" : "{n} months", { n: months });
+
+/** Date-only and date-and-time formatting in the visitor's language, always in Iran time. */
+const IRAN = "Asia/Tehran";
 export const formatDate = (lang: Lang, value: string | null | undefined) =>
-  value ? new Date(value).toLocaleDateString(LOCALES[lang]) : "—";
+  value ? new Date(value).toLocaleDateString(LOCALES[lang], { timeZone: IRAN }) : "—";
 export const formatStamp = (lang: Lang, value: string) =>
-  new Date(value).toLocaleString(LOCALES[lang], { dateStyle: "medium", timeStyle: "short" });
+  new Date(value).toLocaleString(LOCALES[lang], { timeZone: IRAN, dateStyle: "medium", timeStyle: "short" });
 
 /** Browser side: remember the choice for a year. */
 export function saveLang(lang: Lang) {

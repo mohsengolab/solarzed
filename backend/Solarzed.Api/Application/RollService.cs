@@ -9,11 +9,15 @@ namespace Solarzed.Api.Application;
 public record CreateRollsRequest(
     string ModelCode, string Type, string Batch, string Supplier, string Qc, int Quantity,
     decimal? WidthCm = null, decimal? LengthM = null,
-    decimal? ThicknessMil = null, int? Vlt = null, int? Irr = null, int? Uv = null, int? Tser = null, int? WarrantyYears = null,
-    string[]? RollNos = null, int? WarehouseId = null);
+    decimal? ThicknessMil = null, int? Vlt = null, int? Irr = null, int? Uv = null, int? Tser = null,
+    string[]? RollNos = null, int? WarehouseId = null, int? MaxInstalls = null);
 
 public static class RollService
 {
+    /// <summary>A roll with less film than this left is finished.</summary>
+    public const decimal FinishedBelowM = 0.8m;
+    public const int MaxInstallsLimit = 1000;
+
     public static string? SupplierCode(string? raw)
     {
         var value = raw?.Trim() ?? "";
@@ -31,7 +35,7 @@ public static class RollService
         };
 
         // Gregorian year and month side by side, e.g. 2611 for November 2026.
-        var yymm = DateTime.UtcNow.ToString("yyMM", System.Globalization.CultureInfo.InvariantCulture);
+        var yymm = IranTime.Now.ToString("yyMM", System.Globalization.CultureInfo.InvariantCulture);
         var model = req.ModelCode.ToUpperInvariant().Replace(" ", "");
         var supplier = SupplierCode(req.Supplier) ?? req.Supplier;
         var factory = supplier.ToUpperInvariant().Replace(" ", "");
@@ -71,6 +75,7 @@ public static class RollService
                 Qc = qc,
                 WidthCm = req.WidthCm,
                 LengthM = req.LengthM,
+                MaxInstalls = req.MaxInstalls,
                 Status = RollStatus.InStock,
                 HistoryJson = JsonSerializer.Serialize(new[] {
                     new { at = DateTime.UtcNow, action = "received", note = $"batch {req.Batch}" }
@@ -82,7 +87,7 @@ public static class RollService
         foreach (var r in rolls)
             AuditLog.Add(db, actor, "roll", r.Id, "received", AuditLog.Diff(
                 ("modelCode", null, r.ModelCode), ("rollNo", null, r.RollNo), ("batch", null, r.Batch), ("supplier", null, r.Supplier), ("qc", null, r.Qc),
-                ("widthCm", null, r.WidthCm), ("lengthM", null, r.LengthM), ("warehouseId", null, r.WarehouseId)));
+                ("widthCm", null, r.WidthCm), ("lengthM", null, r.LengthM), ("maxInstalls", null, r.MaxInstalls), ("warehouseId", null, r.WarehouseId)));
         await db.SaveChangesAsync();
         return [.. rolls];
     }

@@ -5,14 +5,13 @@ import Link from "next/link";
 import { verifyRollNo, RollVerification } from "@/lib/api";
 import ScanButton from "@/components/ScanButton";
 import { SPEC_NAMES } from "@/components/FilmSpecs";
-import { type T } from "@/lib/i18n";
+import { warrantyTerm, type T } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
 import styles from "../warranty/warranty.module.css";
 
 const GOOD = "#1fc3cf", BAD = "#ef4444";
 
 const has = (v: unknown) => v !== null && v !== undefined && v !== "";
-const years = (t: T, n: number) => t(n === 1 ? "{n} year" : "{n} years", { n });
 
 type Row = [string, string];
 const keep = (t: T, rows: [string, unknown][]): Row[] => rows.filter(([, v]) => has(v)).map(([k, v]) => [t(k), String(v)]);
@@ -33,7 +32,7 @@ function specs(t: T, r: RollVerification): Row[] {
     [SPEC_NAMES.tser, has(r.tser) ? `${r.tser}%` : null],
     ["Roll width", has(r.widthCm) ? t("{n} cm", { n: Number(r.widthCm) }) : null],
     ["Roll length", has(r.lengthM) ? t("{n} m", { n: Number(r.lengthM) }) : null],
-    ["Film warranty", has(r.filmYears) && r.filmYears! > 0 ? years(t, r.filmYears!) : null],
+    ["Film warranty", has(r.filmMonths) && r.filmMonths! > 0 ? warrantyTerm(t, r.filmMonths!) : null],
   ]);
 }
 

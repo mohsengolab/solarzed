@@ -100,7 +100,7 @@ public class WarrantyTests
     [InlineData("2023-03-01", 1, "2024-02-29")]
     [InlineData("2024-02-29", 1, "2025-02-27")]
     public void CoverageEndsOneDayBeforeAnniversary(string installed, int years, string expected) =>
-        Assert.Equal(DateOnly.Parse(expected), WarrantyService.AddYears(DateOnly.Parse(installed), years));
+        Assert.Equal(DateOnly.Parse(expected), WarrantyService.AddMonths(DateOnly.Parse(installed), 12 * years));
 
     [Fact]
     public void ManualRegistrationIsStaffOnlyAndThereIsNoAnonymousRegisterEndpoint()

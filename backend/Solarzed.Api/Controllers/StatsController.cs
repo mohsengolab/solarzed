@@ -45,7 +45,7 @@ public class StatsController(AppDbContext db) : ControllerBase
     public async Task<IActionResult> Get([FromQuery] StatsFilter f, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
-        var today = DateOnly.FromDateTime(now);
+        var today = DateOnly.FromDateTime(IranTime.FromUtc(now));
         // Without a range: the last 12 months.
         var to = f.To ?? today;
         if (to.Year < 1900 || to.Year > 9998) return BadRequest(new { error = "تاریخ پایان معتبر نیست." });
@@ -71,7 +71,7 @@ public class StatsController(AppDbContext db) : ControllerBase
         var rollById = rolls.ToDictionary(r => r.Id);
         var rollModel = rolls.ToDictionary(r => r.Id, r => r.ModelCode);
         var allWarranties = await db.WarrantyRegistrations.AsNoTracking()
-            .Select(w => new { w.Code, w.RollId, w.Type, w.Status, w.Installed, w.CreatedAt, w.Make, w.Model, w.Phone, w.UsedLengthM, w.Country, w.InstallerPhone, w.Installer, w.Vin })
+            .Select(w => new { w.Code, w.RollId, w.Type, w.Status, w.Installed, w.CreatedAt, w.Make, w.Model, w.Phone, w.UsedLengthM, w.Country, w.InstallerPhone, w.Installer, w.Vin, w.Rating })
             .ToListAsync(ct);
         var partners = await db.PortalUsers.AsNoTracking().Where(u => u.Phone != null)
             .Select(u => new { u.Id, Phone = u.Phone!, u.Partner, u.Active, u.ShopName, u.FirstName, u.LastName, u.City, u.Country, u.PartnerReviewedAt, u.Address, u.CreatedAt, u.Latitude, u.Longitude })
@@ -226,6 +226,7 @@ public class StatsController(AppDbContext db) : ControllerBase
         // ── Installers: ranking by score (approved +, sent back −, returns −) ──
         var claimsByCode = claims.GroupBy(c => c.WarrantyCode).ToDictionary(g => g.Key, g => g.ToList());
         var maxApproved = warranties.Where(w => w.InstallerPhone != null && w.Status == WarrantyStatus.Active).GroupBy(w => w.InstallerPhone).Select(g => g.Count()).DefaultIfEmpty(0).Max();
+        var rollsHeld = await db.BoxLabels.Where(b => b.HolderPhone != null).GroupBy(b => b.HolderPhone!).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
         var recentMonths = months.TakeLast(12).ToHashSet();
         var installers = warranties.Where(w => w.InstallerPhone != null).Select(w => w.InstallerPhone!).Concat(approvedPartners.Select(p => p.Phone)).Distinct().Select(phone =>
         {
@@ -235,9 +236,12 @@ public class StatsController(AppDbContext db) : ControllerBase
             var approved = g.Count(w => w.Status == WarrantyStatus.Active);
             var rejected = g.Count(w => w.Status == WarrantyStatus.Rejected);
             var returns = mine.Count(c => c.Decision == ClaimDecision.Accepted && c.Cause == ClaimCause.Installation);
-            var score = InstallerScoring.Score(approved, rejected, returns);
+            var stars = g.Where(w => w.Status == WarrantyStatus.Active && w.Rating != null).Select(w => w.Rating!.Value).ToList();
+            var score = InstallerScoring.Score(approved, rejected, returns, rollsHeld.GetValueOrDefault(phone),
+                g.Where(w => w.Status == WarrantyStatus.Active).Select(w => Month(w.Installed)).Distinct().Count(), stars.Sum(InstallerScoring.RatingPoints));
             var (performance, parts) = InstallerScoring.Performance(approved, maxApproved, g.Count, rejected, returns,
-                g.Select(w => Month(w.Installed)).Where(recentMonths.Contains).Distinct().Count(), recentMonths.Count);
+                g.Select(w => Month(w.Installed)).Where(recentMonths.Contains).Distinct().Count(), recentMonths.Count,
+                stars.Count == 0 ? null : stars.Average());
             var name = p?.ShopName ?? string.Join(" ", new[] { p?.FirstName, p?.LastName }.Where(x => !string.IsNullOrWhiteSpace(x)));
             return new
             {
@@ -377,7 +381,7 @@ public class StatsController(AppDbContext db) : ControllerBase
         {
             range = new { from, to },
             generatedAt = now, comparison, kpis, monthly, funnel, byModel, byMake, byVehicle, usage, installers, distributors = distributorRows, byCountry, byCity, alerts, activity,
-            inventory = new { partlyUsed = currentRolls.Count(r => r.Status != RollStatus.Void && anyUsed.Contains(r.Id) && Remaining(r.Id) > 0),
+            inventory = new { partlyUsed = currentRolls.Count(r => r.Status != RollStatus.Void && anyUsed.Contains(r.Id) && Remaining(r.Id) >= RollService.FinishedBelowM),
                 heldByStaff = currentRolls.Count(r => r.Status != RollStatus.Void && r.HolderUserId != null),
                 voidRolls = currentRolls.Count(r => r.Status == RollStatus.Void), remainingMeters = Math.Round(currentRolls.Where(r => r.Status != RollStatus.Void).Sum(r => Remaining(r.Id) ?? 0), 2),
                 unknownLengths = currentRolls.Count(r => r.Status != RollStatus.Void && Remaining(r.Id) == null) },

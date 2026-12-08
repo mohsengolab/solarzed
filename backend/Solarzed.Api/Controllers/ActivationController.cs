@@ -99,6 +99,10 @@ public class ActivationController(BoxLabelService labels, AppDbContext db, Warra
         var w = await db.WarrantyRegistrations.FirstOrDefaultAsync(x => code != null && x.Code == code && x.InstallerPhone == phone, ct);
         if (w == null) return NotFound(new { error = "Registration not found." });
         if (w.Status == WarrantyStatus.Active) return Conflict(new { error = "This warranty is already approved." });
+        // A rejected registration freed its place on the roll; another vehicle may have taken it since.
+        if (w.Status == WarrantyStatus.Rejected && w.RollId != null &&
+            await BoxLabelService.LimitReached(db, await db.Rolls.FindAsync([w.RollId], ct), w.Code))
+            return Conflict(new { error = BoxLabelService.LimitMessage });
         if (!Request.HasFormContentType) return BadRequest(new { error = "Send the photos." });
         try
         {

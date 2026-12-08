@@ -85,7 +85,7 @@ public class WarrantyController(AppDbContext db, WarrantyCards? warrantyCards = 
                 lengthM = roll?.LengthM ?? label?.RemainingLengthM,
                 batch = roll?.Batch,
                 receivedOn = roll?.ReceivedAt.ToString("yyyy-MM-dd"),
-                filmYears = product?.WarrantyYears ?? label?.FilmYears,
+                filmMonths = product?.WarrantyMonths ?? label?.FilmMonths,
                 installYears = label?.InstallYears,
                 activated = label?.ActivatedAt != null,
                 activatedOn = label?.ActivatedAt?.ToString("yyyy-MM"),

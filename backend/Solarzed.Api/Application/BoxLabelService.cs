@@ -10,12 +10,12 @@ using Solarzed.Api.Infrastructure;
 namespace Solarzed.Api.Application;
 
 public class ActivationError(int status, string message) : Exception(message) { public int Status => status; }
-public record LabelView(string Id, string? RollId, string Product, string Type, int FilmYears, int? InstallYears,
+public record LabelView(string Id, string? RollId, string Product, string Type, int FilmMonths, int? InstallYears,
     DateTime CreatedAt, DateTime? ActivatedAt, string? WarrantyCode, string ActivationUrl, string? Holder, string? HolderPhone, DateTime? HeldSince,
     string? FactoryCode, string? CardCode, string? FullCode, decimal? RemainingLengthM);
 public record LabelSerialView(string Id, string? RollId, string Product, string Type, DateTime CreatedAt, DateTime? ActivatedAt, string? Holder, string? HolderPhone, DateTime? HeldSince);
-public record ActivationInfo(string Id, string Product, string Type, bool Activated, int FilmYears, int? InstallYears, bool SmsAvailable, bool Released,
-    string? FactoryCode, string? WarrantyCode, bool CanRegister, decimal? RemainingLengthM, decimal? WidthCm = null);
+public record ActivationInfo(string Id, string Product, string Type, bool Activated, int FilmMonths, int? InstallYears, bool SmsAvailable, bool Released,
+    string? FactoryCode, string? WarrantyCode, bool CanRegister, decimal? RemainingLengthM, decimal? WidthCm = null, bool LimitReached = false);
 public record ActivateBoxRequest(string Token, RegisterRequest Registration, decimal? UsedLengthM = null,
     string? CustomerPhone = null, string? Country = null, string? CustomerEmail = null);
 public record PhotoUpload(string Kind, string ContentType, byte[] Data);
@@ -98,7 +98,7 @@ public class BoxLabelService(AppDbContext db, IDataProtectionProvider protection
 
     // ActivationUrl is kept for previews of older cards; the printed QR now holds only the Serial Number (label Id).
     public LabelView View(BoxLabel label, string site) => new(label.Id, label.RollId, label.Product,
-        label.Type.ToString().ToLowerInvariant(), label.FilmYears, label.InstallYears, label.CreatedAt,
+        label.Type.ToString().ToLowerInvariant(), label.FilmMonths, label.InstallYears, label.CreatedAt,
         label.ActivatedAt, label.WarrantyCode, FullCode(label) is { } code ? $"{site}/activate#{code}" : LegacyUrl(label, site),
         label.Holder, label.HolderPhone, label.HeldSince, label.FactoryCode, label.CardCode, FullCode(label), label.RemainingLengthM);
 
@@ -183,17 +183,17 @@ public class BoxLabelService(AppDbContext db, IDataProtectionProvider protection
             var factory = RollService.SupplierCode(roll.Supplier) ?? throw new ActivationError(400, $"Supplier code must be exactly 3 English letters.{which}");
             if (roll.LengthM is not > 0) throw new ActivationError(400, $"Set the roll length before issuing labels.{which}");
             // The product's own warranty (catalog) wins; Settings is the fallback for products without one.
-            var productYears = await db.Products.AsNoTracking().Where(p => p.Code == roll.ModelCode).Select(p => p.WarrantyYears).FirstOrDefaultAsync();
-            int? film = productYears ?? (roll.Type == WarrantyType.Tint ? setting.TintFilmYears : setting.PpfFilmYears);
+            var productMonths = await db.Products.AsNoTracking().Where(p => p.Code == roll.ModelCode).Select(p => p.WarrantyMonths).FirstOrDefaultAsync();
+            int? film = productMonths ?? 12 * (roll.Type == WarrantyType.Tint ? setting.TintFilmYears : setting.PpfFilmYears);
             int? install = null;   // one warranty only: no installation warranty
-            if (productYears == null && film is not (3 or 5 or 7 or 10) || install is not (null or 1 or 2 or 3))
+            if (productMonths == null && film is not (36 or 60 or 84 or 120) || install is not (null or 1 or 2 or 3))
                 throw new ActivationError(400, "Set the approved film and installation periods in Settings before issuing labels.");
             foreach (var serial in serials)
             {
                 var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
                 labels.Add(new BoxLabel { Id = serial,
                     TokenHash = Hash(token), ProtectedToken = protector.Protect(token), RollId = roll.Id,
-                    Product = roll.ModelCode, Type = roll.Type, FilmYears = film.Value, InstallYears = install,
+                    Product = roll.ModelCode, Type = roll.Type, FilmMonths = film.Value, InstallYears = install,
                     FactoryCode = factory, CardCode = codes[labels.Count], RemainingLengthM = roll.LengthM });
             }
         }
@@ -219,9 +219,27 @@ public class BoxLabelService(AppDbContext db, IDataProtectionProvider protection
         return codes.ToArray();
     }
 
-    static void Eligible(Roll roll)
+    /// <summary>A serial-warranty roll is never transferred, so it may still read "in stock" when its buyer activates it.</summary>
+    static bool Released(Roll roll, bool serialMode) => roll.Qc == RollQc.Approved &&
+        (roll.Status is RollStatus.Shipped or RollStatus.Consumed || serialMode && roll.Status == RollStatus.InStock);
+
+    /// <summary>Products with a serial warranty: whoever holds the Serial Number activates it, without a transfer.</summary>
+    Task<bool> SerialMode(string model) =>
+        db.Products.AsNoTracking().AnyAsync(p => p.Code == model && p.WarrantyMode == WarrantyMode.Serial);
+
+    /// <summary>
+    /// Whether the roll already covers the vehicles allowed when it was received (تعداد مجاز نصب). Rejected registrations
+    /// don't count; <paramref name="except"/> is the registration being re-sent.
+    /// </summary>
+    public static async Task<bool> LimitReached(AppDbContext db, Roll? roll, string? except = null) =>
+        roll?.MaxInstalls is { } max && await db.WarrantyRegistrations.CountAsync(w =>
+            w.RollId == roll.Id && w.Status != WarrantyStatus.Rejected && w.Code != except) >= max;
+
+    public const string LimitMessage = "This roll has reached its allowed number of installations.";
+
+    static void Eligible(Roll roll, bool serialMode)
     {
-        if (roll.Qc != RollQc.Approved || roll.Status is not (RollStatus.Shipped or RollStatus.Consumed))
+        if (!Released(roll, serialMode))
             throw new ActivationError(409, "The product must pass QC and be released for distribution before customer activation.");
     }
 
@@ -229,18 +247,30 @@ public class BoxLabelService(AppDbContext db, IDataProtectionProvider protection
     /// Activation goes by the roll's Serial Number only (SZ-{RollNo}-{yyMM}-{7 digits}-{factory}), printed as the QR on
     /// the warranty card. The ROLL NO is for the authenticity check and carton transfers and never opens activation;
     /// neither do older card codes (RollNo-1234567[-ABC], Factory-SZB-…-SZ-…) or 64-hex label tokens.
-    /// Only an approved installer, signed in and reviewed by the counter, registers from a Serial Number.
+    /// Only an approved installer, signed in and reviewed by the counter, registers from a Serial Number — except for
+    /// products with a serial warranty, which any buyer activates. Their rolls need no card issued beforehand:
+    /// <paramref name="issue"/> issues it on activation, and a mere look-up gets an unsaved stand-in.
     /// </summary>
-    async Task<BoxLabel> FromSerial(string? token, bool installer)
+    async Task<BoxLabel> FromSerial(string? token, bool installer, bool issue)
     {
         var serial = Regex.Replace(token ?? "", @"\s+", "").ToUpperInvariant();
         if (!serial.StartsWith("SZ-", StringComparison.Ordinal) || serial.Length > 60)
             throw new ActivationError(400, "Enter the Serial Number from the warranty card (it starts with SZ-).");
-        if (!installer)
+        var roll = await db.Rolls.AsNoTracking().FirstOrDefaultAsync(r => r.Id == serial);
+        var serialMode = roll != null && await SerialMode(roll.ModelCode);
+        if (!installer && !serialMode)
             throw new ActivationError(403, "Your installer registers this warranty with the Serial Number. Ask your Solarzed installer to register it for your mobile.");
-        if (!await db.Rolls.AnyAsync(r => r.Id == serial))
+        if (roll == null)
             throw new ActivationError(404, "No Solarzed roll has this Serial Number. Check the number on the warranty card.");
         var labels = await db.BoxLabels.Where(x => x.RollId == serial).Take(2).ToListAsync();
+        if (labels.Count == 0 && serialMode)
+        {
+            if (!issue) return new BoxLabel { Id = roll.RollNo ?? roll.Id, RollId = roll.Id, Product = roll.ModelCode, Type = roll.Type };
+            if (!Released(roll, true)) Eligible(roll, true);
+            if (roll.RollNo != null) await IssueForRolls([serial]);
+            else await Issue(serial, 1);
+            labels = await db.BoxLabels.Where(x => x.RollId == serial).Take(2).ToListAsync();
+        }
         return labels.Count == 1 ? labels[0] : throw new ActivationError(404, labels.Count == 0
             ? "The warranty card for this Serial Number has not been issued yet."
             : "This Serial Number belongs to several cartons. Contact Solarzed support.");
@@ -252,31 +282,33 @@ public class BoxLabelService(AppDbContext db, IDataProtectionProvider protection
         ?? (label.ActivatedAt == null && roll?.LengthM is > 0 ? roll.LengthM : null);
 
     /// <summary>
-    /// The film warranty in years: the product's own warranty from the catalog when set (e.g. UV-PRO15 = 7 years),
+    /// The film warranty in months: the product's own warranty from the catalog when set (e.g. UV-PRO15 = 84 months),
     /// otherwise the period frozen on the card when it was issued from Settings.
     /// </summary>
-    async Task<int> FilmYears(BoxLabel label) =>
-        await db.Products.AsNoTracking().Where(p => p.Code == label.Product).Select(p => p.WarrantyYears).FirstOrDefaultAsync()
-        ?? label.FilmYears;
+    async Task<int> FilmMonths(BoxLabel label) =>
+        await db.Products.AsNoTracking().Where(p => p.Code == label.Product).Select(p => p.WarrantyMonths).FirstOrDefaultAsync()
+        ?? label.FilmMonths;
 
     public async Task<ActivationInfo> Info(string token, string? phone = null, bool installer = false)
     {
-        var label = await FromSerial(token, installer);
+        var label = await FromSerial(token, installer, issue: false);
+        var serialMode = await SerialMode(label.Product);
         var roll = label.RollId is { } rollId ? await db.Rolls.FindAsync(rollId) : null;
         // A carton whose roll was deleted after activation was released when it was first used.
         var released = roll == null ? label.ActivatedAt.HasValue
-            : roll.Qc == RollQc.Approved && roll.Status is RollStatus.Shipped or RollStatus.Consumed;
+            : Released(roll, serialMode);
         var started = label.ActivatedAt.HasValue;
         var remaining = Remaining(label, roll);
         // An installer registers only rolls transferred to their own mobile; later vehicles stay with whoever started it.
         var holds = phone != null && label.HolderPhone == phone;
-        // One roll covers an unknown number of vehicles (a 30 m roll may fit 4 cars or 6), so it is never "used up":
-        // the holder keeps registering vehicles and unusual patterns are flagged for review instead.
-        var canRegister = started ? holds : !installer || holds;
+        // One roll covers an unknown number of vehicles (a 30 m roll may fit 4 cars or 6), so the film itself never blocks:
+        // until the roll's allowed number of installations the holder keeps registering vehicles and unusual patterns are flagged for review instead.
+        var limitReached = await LimitReached(db, roll);
+        var canRegister = !limitReached && (started ? holds : serialMode || !installer || holds);
         // The Serial Number is what the installer sees; the warranty number stays hidden until registration.
         return new(label.RollId ?? label.Id, label.Product, label.Type.ToString().ToLowerInvariant(), started,
-            await FilmYears(label), label.InstallYears, sms.Configured, released, null, null,
-            canRegister, !started || canRegister ? remaining : null, roll?.WidthCm);
+            await FilmMonths(label), label.InstallYears, sms.Configured, released, null, null,
+            canRegister, !started || canRegister ? remaining : null, roll?.WidthCm, limitReached);
     }
 
     public SmsPolicy Policy => SmsPolicy.From(config);
@@ -300,7 +332,7 @@ public class BoxLabelService(AppDbContext db, IDataProtectionProvider protection
         var earlier = db.WarrantyRegistrations.Where(x => x.FilmSerial == label.Id && x.Status != WarrantyStatus.Rejected);
         var vehicles = await earlier.CountAsync() + 1;
         var length = roll?.LengthM;
-        var limit = length is > 0 ? (int)Math.Floor(length.Value / MinMetersPerVehicle) : VehiclesWithoutLength;
+        var limit = roll?.MaxInstalls ?? (length is > 0 ? (int)Math.Floor(length.Value / MinMetersPerVehicle) : VehiclesWithoutLength);
         if (vehicles > Math.Max(1, limit)) flags.Add("roll_high_count");
         var since = DateTime.UtcNow.AddHours(-24);
         if (await earlier.CountAsync(x => x.CreatedAt >= since) + 1 > BurstPerDay) flags.Add("roll_burst");
@@ -330,18 +362,20 @@ public class BoxLabelService(AppDbContext db, IDataProtectionProvider protection
             if (ownerPhone == phone) throw new ActivationError(400, "Enter the customer's own mobile number, not yours.");
             if (photos.Length == 0) throw new ActivationError(400, "Add the installation photos.");
         }
-        var label = await FromSerial(req.Token, partner != null);
+        var label = await FromSerial(req.Token, partner != null, issue: true);
+        var serialMode = await SerialMode(label.Product);
         var first = !label.ActivatedAt.HasValue;
         // The roll reaches the installer by transfer (company → seller → installer, by mobile and ROLL NO); only the
-        // installer holding it may register the warranty.
-        if (first && partner != null && label.HolderPhone != phone)
+        // installer holding it may register the warranty. A serial warranty needs no transfer.
+        if (first && partner != null && !serialMode && label.HolderPhone != phone)
             throw new ActivationError(403, "This roll is not in your account. Ask your seller to transfer its ROLL NO to your mobile first.");
         if (!first && label.HolderPhone != phone)
             throw new ActivationError(409, "This card has already been activated. Sign in with the mobile used for the first activation.");
         var roll = label.RollId is { } rollId ? await db.Rolls.FindAsync(rollId) : null;
         // Only activated cartons outlive their roll; they were released when first used.
         if (roll == null && first) throw new ActivationError(409, "Product unavailable.");
-        if (roll != null) Eligible(roll);
+        if (roll != null) Eligible(roll, serialMode);
+        if (await LimitReached(db, roll)) throw new ActivationError(409, LimitMessage);
         // Meters used are required for window film: they must cover every selected glass's minimum length, and feed
         // the roll's running balance and the over-use flag.
         var remaining = Remaining(label, roll);
@@ -389,7 +423,7 @@ public class BoxLabelService(AppDbContext db, IDataProtectionProvider protection
             registration.ReviewedAt = DateTime.UtcNow;
             registration.ReviewNote = "Customer activation by a signed-in, SMS-verified mobile with the warranty card from the box.";
         }
-        registration.FilmEnds = WarrantyService.AddYears(registration.Installed, await FilmYears(label));
+        registration.FilmEnds = WarrantyService.AddMonths(registration.Installed, await FilmMonths(label));
         // One warranty only (user, 2026-11-28): the film warranty. No separate installation warranty is given.
         registration.InstallEnds = null;
         registration.FlagsJson = JsonSerializer.Serialize(await RollFlags(registration, label, roll, remaining, req.UsedLengthM));
@@ -398,6 +432,7 @@ public class BoxLabelService(AppDbContext db, IDataProtectionProvider protection
         var holderName = partner != null ? registration.Installer : registration.Owner;
         if (first)
         {
+            if (roll is { Status: RollStatus.InStock }) roll.Status = RollStatus.Shipped;   // serial warranty: activation is its release
             // The carton's journey ends with the account that first uses it.
             db.BoxTransfers.Add(new BoxTransfer { LabelId = label.Id, BatchId = "ACT-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(8)),
                 FromHolder = label.Holder, FromPhone = label.HolderPhone, ToHolder = holderName, ToPhone = phone,

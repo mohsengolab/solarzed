@@ -2,6 +2,8 @@ const BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 /** Persian digits with the Gregorian calendar: plain "fa-IR" would show Jalali (Solar Hijri) dates. */
 export const FA_DATE = "fa-IR-u-ca-gregory";
+/** Every admin date and time is shown in Iran time, whatever time zone the computer is set to. */
+export const IRAN_TZ = { timeZone: "Asia/Tehran" } as const;
 
 // Persian admin UI: every interface string and server message goes through this map.
 export function fa(value: string): string {
@@ -237,6 +239,7 @@ const FarsiStrings = {
   "Save email settings": "ذخیره تنظیمات ایمیل", "Send test email": "ارسال ایمیل آزمایشی",
   "Email address": "آدرس ایمیل",
   // Portal profile
+  "Enter the allowed number of installations as a whole number (1–1000).": "تعداد مجاز نصب را به‌صورت عدد صحیح (۱ تا ۱۰۰۰) وارد کنید.", "Warranty must be 1–360 months.": "گارانتی باید بین ۱ تا ۳۶۰ ماه باشد.",
   "First name": "نام", "Last name": "نام خانوادگی", "Country": "کشور", "City": "شهر", "Job": "شغل",
   "Bind phone": "ثبت شماره موبایل", "Bind email": "ثبت ایمیل",
 } as const;
@@ -296,6 +299,9 @@ export interface WarrantyPublic {
   statusNote?: string;
   coverage?: { filmEnds?: string; installEnds?: string };
   flags: string[];
+  /** The owner's 1–5 star rating of the installer, and whether the warranty can be rated. */
+  rating?: number | null;
+  canRate?: boolean;
   /** The owner's gold card (/card#key), on the owner's own warranties once the card exists. */
   cardLink?: string | null;
 }
@@ -335,7 +341,7 @@ export interface RollVerification {
   lengthM?: number | null;
   batch?: string | null;
   receivedOn?: string | null;
-  filmYears?: number | null;
+  filmMonths?: number | null;
   installYears?: number | null;
   activated?: boolean;
   activatedOn?: string | null;
@@ -467,7 +473,7 @@ export function adminCreateRolls(data: Record<string, unknown>) {
 }
 
 /** Updates a roll's stock fields plus its batch, supplier and physical dimensions. */
-export function adminUpdateRoll(id: string, data: { qc?: string; status?: string; note?: string; batch?: string; supplier?: string; widthCm?: number | null; lengthM?: number | null; rollNo?: string; location?: string; transferInfo?: string; deliveredAt?: string | null }) {
+export function adminUpdateRoll(id: string, data: { qc?: string; status?: string; note?: string; batch?: string; supplier?: string; widthCm?: number | null; lengthM?: number | null; maxInstalls?: number | null; rollNo?: string; location?: string; transferInfo?: string; deliveredAt?: string | null }) {
   return apiFetch(`/api/admin/rolls/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify(data) });
 }
 
@@ -516,7 +522,7 @@ export function adminSaveSettings(data: Record<string, unknown>) {
 
 export interface BoxLabel {
   id: string; rollId: string; product: string; type: "tint" | "ppf";
-  filmYears: number; installYears: number | null; createdAt: string;
+  filmMonths: number; installYears: number | null; createdAt: string;
   activatedAt: string | null; warrantyCode?: string | null; activationUrl?: string;
   holder: string | null; holderPhone: string | null; heldSince: string | null;
   // Warranty card inside the carton (manager view only). fullCode = carton roll number + 7-digit warranty number + factory code.
@@ -562,7 +568,7 @@ export function releaseRoll(id: string) {
 }
 
 // ── Warranty card activation (public) ──
-export interface ActivationInfo { id: string; product: string; type: "tint" | "ppf"; activated: boolean; filmYears: number; installYears: number | null; smsAvailable: boolean; released: boolean; warrantyCode: string | null; canRegister: boolean; remainingLengthM: number | null; widthCm?: number | null }
+export interface ActivationInfo { id: string; product: string; type: "tint" | "ppf"; activated: boolean; filmMonths: number; installYears: number | null; smsAvailable: boolean; released: boolean; warrantyCode: string | null; canRegister: boolean; remainingLengthM: number | null; widthCm?: number | null; limitReached?: boolean }
 export interface ActivationResult { warranty: WarrantyPublic; remainingLengthM: number | null }
 export function inspectBox(token: string) {
   return apiFetch<ActivationInfo>("/api/activation/inspect", { method: "POST", body: JSON.stringify({ token }) });
@@ -627,7 +633,7 @@ export function portalTicketReply(id: number, message: string) {
 /** A held roll with what it is: product, size, warranty years and film specs (null when not recorded). */
 export interface HeldBox {
   id: string; product: string; type: "tint" | "ppf"; rollId: string; heldSince: string | null;
-  productName?: string | null; lengthM?: number | null; widthCm?: number | null; filmYears?: number | null; installYears?: number | null;
+  productName?: string | null; lengthM?: number | null; widthCm?: number | null; filmMonths?: number | null; installYears?: number | null;
   vlt?: number | null; tser?: number | null; uv?: number | null; irr?: number | null; thicknessMil?: number | null; void?: boolean;
   /** lengthM is the full roll; remainingM what is left (null when not tracked); usedM the meters recorded on its installations. */
   remainingM?: number | null; usedM?: number; installs?: number; activatedAt?: string | null;
@@ -645,6 +651,10 @@ export function portalRecipient(by: { phone?: string; email?: string }) {
 }
 export function portalTransfer(data: { serials: string[]; toPhone?: string | null; toEmail?: string | null; toName?: string | null; note?: string | null }) {
   return apiFetch<TransferResult>("/api/portal/boxes/transfer", { method: "POST", body: JSON.stringify(data) });
+}
+/** The owner rates the installer of one of their warranties, 1–5 stars. */
+export function portalRate(ref: string, stars: number) {
+  return apiFetch<{ rating: number }>(`/api/portal/warranties/${encodeURIComponent(ref)}/rating`, { method: "POST", body: JSON.stringify({ stars }) });
 }
 export function portalWarranties() { return apiFetch<{ warranties: WarrantyPublic[] }>("/api/portal/warranties"); }
 
@@ -723,7 +733,8 @@ export interface InstallerReturn {
 }
 export interface InstallerScore {
   approved: number; rejected: number; returns: number; open: number; points: number; tier: string;
-  rules: { perApproved: number; perRejected: number; perReturn: number; tiers: Record<string, number> };
+  rolls: number; activeMonths: number; ratings: number; averageRating: number | null; ratingPoints: number;
+  rules: { perApproved: number; perRejected: number; perReturn: number; perRoll: number; perActiveMonth: number; ratings: Record<string, number>; tiers: Record<string, number> };
 }
 export function portalReturns() { return apiFetch<{ items: InstallerReturn[]; score: InstallerScore | null }>("/api/portal/returns"); }
 
@@ -816,7 +827,7 @@ export interface StatsData {
   activity: { kind: string; at: string; subject: string; detail: string; reference: string }[];
   inventory: { partlyUsed: number; heldByStaff: number; voidRolls: number; remainingMeters: number; unknownLengths: number };
   dataQuality: { missingMeters: number; missingRoll: number; missingInstaller: number; mappedInstallers: number };
-  rules: { perApproved: number; perRejected: number; perReturn: number; tiers: Record<string, number>; weights: Record<string, number> };
+  rules: { perApproved: number; perRejected: number; perReturn: number; perRoll: number; perActiveMonth: number; tiers: Record<string, number>; weights: Record<string, number> };
   options: { countries: string[]; cities: { country: string; city: string }[]; models: { code: string; brand: string }[];
     installers: { phone: string; name: string }[]; distributors: { phone: string; name: string }[]; batches: string[]; makes: string[]; vehicles: { make: string; model: string }[] };
 }

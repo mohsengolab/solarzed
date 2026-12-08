@@ -24,11 +24,11 @@ export const PANEL_LABELS: Record<string, string> = {
 
 /** Shortest film length (cm) each glass takes, same rule as the server. The meters used must cover the sum. */
 export const MIN_GLASS_LENGTH: Record<string, number> = {
-  windshield: 100, "left-front": 80, "right-front": 80, "left-rear": 80, "right-rear": 80, rear: 100, sunroof: 0,
+  windshield: 100, "left-front": 80, "right-front": 80, "left-rear": 80, "right-rear": 80, rear: 100, sunroof: 80,
 };
 /** The windshield needs film at least this wide (cm). */
 export const WINDSHIELD_MIN_WIDTH = 100;
-/** Least film (m) the selected glass takes: 0.8 m per side window, 1 m for each windshield. Same rule as the server. */
+/** Least film (m) the selected glass takes: 0.8 m per side window or sunroof, 1 m for each windshield. Same rule as the server. */
 export const minFilmUsedM = (selected: string[]) =>
   Math.round(selected.reduce((sum, id) => sum + (MIN_GLASS_LENGTH[id] ?? 0), 0)) / 100;
 /** Selected when a window-film roll opens: the four side windows. */

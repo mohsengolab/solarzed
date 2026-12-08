@@ -28,7 +28,19 @@ public class ManagementController(AppDbContext db) : ControllerBase
         var page = new PageQuery(f.Page, f.PageSize, f.Sort, f.Dir ?? "asc");
         var result = await query.OrderBy(f.Sort, page.Desc, ProductSort, "code").ToPage(page, ct);
         var seriesList = await db.Products.AsNoTracking().Where(p => p.Series != "").Select(p => p.Series).Distinct().OrderBy(x => x).ToListAsync(ct);
-        return Ok(new { items = result.Items, total = result.Total, page = result.Page, pageSize = result.PageSize, series = seriesList });
+        // Rolls that still exist per model: not void, not used up (less than 0.8 m left), split by whether a warranty was activated.
+        var codes = result.Items.Select(p => p.Code).ToList();
+        var stock = await db.Rolls.AsNoTracking()
+            .Where(r => codes.Contains(r.ModelCode) && r.Status != RollStatus.Void && r.Status != RollStatus.Consumed
+                && !db.BoxLabels.Any(b => b.RollId == r.Id && b.RemainingLengthM < RollService.FinishedBelowM))
+            .Select(r => new { r.ModelCode, Active = db.BoxLabels.Any(b => b.RollId == r.Id && b.ActivatedAt != null) })
+            .GroupBy(r => new { r.ModelCode, r.Active }).Select(g => new { g.Key.ModelCode, g.Key.Active, Count = g.Count() }).ToListAsync(ct);
+        var rolls = codes.ToDictionary(c => c, c => new
+        {
+            active = stock.Where(x => x.ModelCode == c && x.Active).Sum(x => x.Count),
+            inactive = stock.Where(x => x.ModelCode == c && !x.Active).Sum(x => x.Count),
+        });
+        return Ok(new { items = result.Items, total = result.Total, page = result.Page, pageSize = result.PageSize, series = seriesList, rolls });
     }
 
     async Task EvictCatalog()
@@ -59,10 +71,8 @@ public class ManagementController(AppDbContext db) : ControllerBase
     [HttpPost("products"), Perm("products.edit")]
     public async Task<IActionResult> Create(ProductRequest req)
     {
-        // The code is the numeric item code entered by the admin (e.g. 1015); it also goes into every roll ID.
-        // Products created before codes were numeric keep their original code.
-        var error = req.Code is { } c && !System.Text.RegularExpressions.Regex.IsMatch(c.Trim(), "^[0-9]{1,12}$")
-            ? "Product code must be 1–12 digits." : Validate(req, requireType: true);
+        // The model name (letters, digits and hyphens, e.g. PC15); it also goes into every roll ID.
+        var error = Validate(req, requireType: true);
         if (error != null) return BadRequest(new { error });
         var code = req.Code!.Trim().ToUpperInvariant();
         // The model (code) identifies a product; the brand name may repeat across models.
@@ -72,7 +82,8 @@ public class ManagementController(AppDbContext db) : ControllerBase
         db.Products.Add(product);
         AuditLog.Add(db, AuditLog.Actor(HttpContext?.User), "product", code, "created", AuditLog.Diff(
             ("name", null, product.Name), ("type", null, product.Type), ("series", null, product.Series),
-            ("description", null, product.Description), ("archived", null, product.Archived)));
+            ("description", null, product.Description), ("archived", null, product.Archived),
+            ("warrantyMonths", null, product.WarrantyMonths), ("warrantyMode", null, product.WarrantyMode)));
         await db.SaveChangesAsync();
         await EvictCatalog();
         return Ok(product);
@@ -91,12 +102,13 @@ public class ManagementController(AppDbContext db) : ControllerBase
         var type = Enum.Parse<WarrantyType>(req.Type!, true);
         if (type != product.Type && await db.Rolls.AnyAsync(r => r.ModelCode == product.Code))
             return Conflict(new { error = "This model has rolls in inventory, so its type cannot change." });
-        var before = new { product.Name, product.Type, product.Series, product.Description, product.Archived, product.ThicknessMil, product.Vlt, product.Irr, product.Uv, product.Tser, product.WarrantyYears };
+        var before = new { product.Name, product.Type, product.Series, product.Description, product.Archived, product.ThicknessMil, product.Vlt, product.Irr, product.Uv, product.Tser, product.WarrantyMonths, product.WarrantyMode };
         Apply(product, req);
         var changes = AuditLog.Diff(("name", before.Name, product.Name), ("type", before.Type, product.Type), ("series", before.Series, product.Series),
             ("description", before.Description, product.Description), ("archived", before.Archived, product.Archived),
             ("thicknessMil", before.ThicknessMil, product.ThicknessMil), ("vlt", before.Vlt, product.Vlt), ("irr", before.Irr, product.Irr),
-            ("uv", before.Uv, product.Uv), ("tser", before.Tser, product.Tser), ("warrantyYears", before.WarrantyYears, product.WarrantyYears));
+            ("uv", before.Uv, product.Uv), ("tser", before.Tser, product.Tser), ("warrantyMonths", before.WarrantyMonths, product.WarrantyMonths),
+            ("warrantyMode", before.WarrantyMode, product.WarrantyMode));
         if (changes.Count > 0) AuditLog.Add(db, AuditLog.Actor(HttpContext?.User), "product", product.Code, "updated", changes);
         await db.SaveChangesAsync();
         await EvictCatalog();
@@ -130,7 +142,8 @@ public class ManagementController(AppDbContext db) : ControllerBase
         if (r.Irr is { } irr && irr is < 0 or > 100) return "IRR must be 0–100%.";
         if (r.Uv is { } uv && uv is < 0 or > 100) return "UV must be 0–100%.";
         if (r.Tser is { } tser && tser is < 0 or > 100) return "TSER must be 0–100%.";
-        if (r.WarrantyYears is { } wy && wy is < 1 or > 30) return "Warranty years must be 1–30.";
+        if (r.WarrantyMonths is < 1 or > 360) return "Warranty must be 1–360 months.";
+        if (r.WarrantyMode != null && (!Enum.TryParse<WarrantyMode>(r.WarrantyMode, true, out var mode) || !Enum.IsDefined(mode))) return "Invalid warranty mode.";
         return null;
     }
     static void Apply(Product p, ProductRequest r)
@@ -139,7 +152,9 @@ public class ManagementController(AppDbContext db) : ControllerBase
         p.Series = r.Series?.Trim() ?? ""; p.Description = r.Description?.Trim() ?? "";
         p.Archived = r.Archived; p.UpdatedAt = DateTime.UtcNow;
         p.ThicknessMil = r.ThicknessMil; p.Vlt = r.Vlt; p.Irr = r.Irr;
-        p.Uv = r.Uv; p.Tser = r.Tser; p.WarrantyYears = r.WarrantyYears;
+        p.Uv = r.Uv; p.Tser = r.Tser; p.WarrantyMonths = r.WarrantyMonths;
+        // An older client that does not send the mode leaves it as it is.
+        if (r.WarrantyMode != null) p.WarrantyMode = Enum.Parse<WarrantyMode>(r.WarrantyMode, true);
     }
 
     // ── Warehouses ──────────────────────────────────────────────────────────
@@ -217,11 +232,11 @@ public class ManagementController(AppDbContext db) : ControllerBase
         if (f.InstalledTo is { } to) query = query.Where(w => w.Installed <= to);
         if (Paging.Term(f.Installer) is { } installer) query = query.Where(w => w.Installer.Contains(installer) || (w.InstallerPhone != null && w.InstallerPhone.Contains(installer)));
         if (Paging.Term(f.Country) is { } country) query = query.Where(w => w.Country != null && w.Country.Contains(country));
-        if (f.CreatedFrom is { } cFrom) { var start = cFrom.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc); query = query.Where(w => w.CreatedAt >= start); }
-        if (f.CreatedTo is { } cTo) { var end = cTo.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc); query = query.Where(w => w.CreatedAt < end); }
+        if (f.CreatedFrom is { } cFrom) { var start = IranTime.StartUtc(cFrom); query = query.Where(w => w.CreatedAt >= start); }
+        if (f.CreatedTo is { } cTo) { var end = IranTime.StartUtc(cTo.AddDays(1)); query = query.Where(w => w.CreatedAt < end); }
         if (f.ExpiringDays is > 0 and <= 3650)
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow); var until = today.AddDays(f.ExpiringDays.Value);
+            var today = IranTime.Today; var until = today.AddDays(f.ExpiringDays.Value);
             query = query.Where(w => w.FilmEnds != null && w.FilmEnds >= today && w.FilmEnds <= until);
         }
 
@@ -264,7 +279,8 @@ public class CustomerSearch
     public int PageSize { get; set; } = 20;
 }
 public record ProductRequest(string? Code, string Name, string? Type, string? Series, string? Description, bool Archived,
-    decimal? ThicknessMil = null, int? Vlt = null, int? Irr = null, int? Uv = null, int? Tser = null, int? WarrantyYears = null);
+    decimal? ThicknessMil = null, int? Vlt = null, int? Irr = null, int? Uv = null, int? Tser = null,
+    int? WarrantyMonths = null, string? WarrantyMode = null);
 public record ChangePasswordRequest(string Username, string CurrentPassword, string NewPassword);
 
 public record WarehouseRequest(string Name, string? Address = null, bool Archived = false);

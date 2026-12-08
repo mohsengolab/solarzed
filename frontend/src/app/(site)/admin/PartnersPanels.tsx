@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   adminPartners, adminAddPartner, adminPartnerStatus, adminReviewList, adminReviewDecide, adminReviewResendCard, adminClaimPhoto, adminReviewPhoto, adminWarrantyPhotos,
-  fa, FA_DATE, PHOTO_KINDS, type PartnerRow, type ReviewItem,
+  fa, FA_DATE, IRAN_TZ, PHOTO_KINDS, type PartnerRow, type ReviewItem,
 } from "@/lib/api";
 import s from "./admin.module.css";
 import own from "./partners.module.css";
@@ -11,7 +11,7 @@ import { errorText as message, FilterBar, countActive, downloadExcel } from "./A
 import { useCan } from "./RolesPanel";
 import { formatPhone } from "@/lib/countries";
 
-const date = (v: string | null) => v ? new Date(v).toLocaleDateString(FA_DATE) : "—";
+const date = (v: string | null) => v ? new Date(v).toLocaleDateString(FA_DATE, IRAN_TZ) : "—";
 const STATUS_FA: Record<PartnerRow["status"], string> = { pending: "در انتظار تأیید", approved: "تأییدشده", suspended: "تعلیق" };
 const KIND_FA = Object.fromEntries(PHOTO_KINDS.map(k => [k.kind, k.label])) as Record<string, string>;
 const EMPTY = { phone: "", shopName: "", firstName: "", lastName: "", country: "ایران", city: "" };

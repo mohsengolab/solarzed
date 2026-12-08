@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, FormEvent } from "react";
-import { adminRecipient, boxHistory, boxHolders, transferBoxes, managementFetch, BoxHistory, HolderSummary, fa, FA_DATE } from "@/lib/api";
+import { adminRecipient, boxHistory, boxHolders, transferBoxes, managementFetch, BoxHistory, HolderSummary, fa, FA_DATE, IRAN_TZ } from "@/lib/api";
 import styles from "./admin.module.css";
 import labelsStyle from "./labels.module.css";
 import SerialInput from "@/components/SerialInput";
@@ -23,7 +23,7 @@ const message = (error: unknown) => {
 // A holder is a mobile (representative/shop account) with an optional display name; none = central warehouse.
 const holderName = (holder: string | null, phone?: string | null) =>
   holder && phone && holder !== phone ? `${holder} (${formatPhone(phone)})` : holder ?? (phone && formatPhone(phone)) ?? fa("Central warehouse");
-const date = (value: string) => new Date(value).toLocaleString(FA_DATE);
+const date = (value: string) => new Date(value).toLocaleString(FA_DATE, IRAN_TZ);
 const n = (value: number) => value.toLocaleString("fa-IR");
 
 /** ROLL NOs queued from the roll list («رول‌ها») for the transfer page. */

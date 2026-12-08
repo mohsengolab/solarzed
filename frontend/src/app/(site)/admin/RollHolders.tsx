@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { holderPage, holderDetail, HolderRow, HolderDetail, fa, FA_DATE } from "@/lib/api";
+import { holderPage, holderDetail, HolderRow, HolderDetail, fa, FA_DATE, IRAN_TZ } from "@/lib/api";
 import { usePaged, SortTh, Pager, FilterBar, countActive, errorText } from "./AdminKit";
 import { holderName } from "./BoxTransfers";
 import { backdropProps } from "@/components/backdrop";
 import s from "./admin.module.css";
 import { formatPhone } from "@/lib/countries";
 
-const date = (value: string | null) => value ? new Date(value).toLocaleString(FA_DATE) : "—";
+const date = (value: string | null) => value ? new Date(value).toLocaleString(FA_DATE, IRAN_TZ) : "—";
 const n = (value: number) => value.toLocaleString("fa-IR");
 const typeLabel = (type: string) => type === "ppf" ? "PPF" : "فیلم شیشه";
 const EMPTY = { q: "" };

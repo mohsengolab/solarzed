@@ -1,5 +1,6 @@
 "use client";
 
+import { IRAN_TZ } from "@/lib/api";
 import { useId, useRef, useEffect, useState, type ReactNode } from "react";
 import type { StatsData } from "@/lib/api";
 import { formatPhone } from "@/lib/countries";
@@ -7,8 +8,8 @@ import s from "./admin.module.css";
 import c from "./stats.module.css";
 
 export const n = (v: number) => v.toLocaleString("fa-IR", { maximumFractionDigits: 2 });
-export const date = (v: string) => new Date(v.length === 10 ? `${v}T12:00:00Z` : v).toLocaleDateString("fa-IR");
-export const monthName = (v: string) => new Date(`${v}-15T12:00:00Z`).toLocaleDateString("fa-IR", { month: "short", year: "numeric" });
+export const date = (v: string) => new Date(v.length === 10 ? `${v}T12:00:00Z` : v).toLocaleDateString("fa-IR", IRAN_TZ);
+export const monthName = (v: string) => new Date(`${v}-15T12:00:00Z`).toLocaleDateString("fa-IR", { ...IRAN_TZ, month: "short", year: "numeric" });
 export const TIERS: Record<string, string> = { bronze: "برنز", silver: "نقره", gold: "طلا", platinum: "پلاتین", diamond: "الماس" };
 export const STATUS: Record<string, string> = { approved: "همکاری فعال", suspended: "تعلیق‌شده", pending: "در انتظار تأیید", inactive: "حساب غیرفعال", none: "بدون همکاری", unknown: "ثبت قدیمی" };
 export type Tab = "overview" | "sales" | "installation" | "installers" | "geo" | "inventory";

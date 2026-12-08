@@ -11,6 +11,7 @@ import {
   BoxTransfer, HeldBox, InstallerWarranty, MyClaim, PortalUser, PortalChannel, PortalTicket, WarrantyPublic, type AdminTicketReply, type Recipient, type TicketDepartment,
 } from "@/lib/api";
 import PortalSignIn, { EMAIL_VERIFICATION } from "@/components/PortalSignIn";
+import RateInstaller from "./RateInstaller";
 import CountrySelect, { Flag } from "@/components/CountrySelect";
 import PhoneInput from "@/components/PhoneInput";
 import { citiesOf, countryFromText, countryOfPhone, findCountry, formatPhone, isValidMobile, toE164 } from "@/lib/countries";
@@ -21,7 +22,7 @@ import ClaimsSection from "./ClaimsSection";
 import InstallerSection, { toCars } from "./InstallerSection";
 import { Empty, ListToolbar, Pager, useListView } from "./ListTools";
 import RollCards from "./RollCards";
-import { LOCALES, formatStamp, type T } from "@/lib/i18n";
+import { warrantyTerm, LOCALES, formatStamp, type T } from "@/lib/i18n";
 import { useLang, useT } from "@/lib/i18n/client";
 import styles from "../activate/activate.module.css";
 import own from "./account.module.css";
@@ -73,7 +74,7 @@ const EMAIL_RX = /^[^@\s]{1,64}@[^@\s]{1,190}\.[A-Za-z]{2,63}$/;
 const rollSize = (b: HeldBox) => [b.widthCm != null ? `${b.widthCm} cm` : null, b.lengthM != null ? `${b.lengthM} m` : null].filter(Boolean).join(" × ") || "—";
 const rollSpecs = (b: HeldBox) => [b.vlt != null && `VLT ${b.vlt}%`, b.tser != null && `TSER ${b.tser}%`, b.uv != null && `UV ${b.uv}%`,
   b.irr != null && `IRR ${b.irr}%`, b.thicknessMil != null && `${b.thicknessMil} mil`].filter(Boolean).join(" · ") || "—";
-const rollYears = (t: T, b: HeldBox) => b.filmYears ? t("Film {n} yr", { n: b.filmYears }) : "—";
+const rollYears = (t: T, b: HeldBox) => b.filmMonths ? `${t("Film warranty")}: ${warrantyTerm(t, b.filmMonths)}` : "—";
 const boxType = (b: HeldBox) => b.type;
 /** One transfer the account made: every roll sent to one receiver in one go. */
 interface Batch { id: string; at: string; toHolder: string | null; toPhone: string | null; note: string | null; rolls: string[] }
@@ -526,6 +527,7 @@ export default function AccountPage() {
                 <b>{w.make} {w.model} <span className={own.plate} dir="ltr">{w.plate}</span></b>
                 <small>ROLL NO <code dir="ltr">{w.filmSerial}</code>{w.usedLengthM != null && ` · ${t("{n} m", { n: w.usedLengthM })}`}</small>
                 <InstallationPhotos reference={w.ref} />
+                {w.canRate && <RateInstaller warranty={w} />}
               </div>
               <div className={own.itemSide}>
                 <span className={`${own.status} ${own[`s_${w.status}`]}`}>{t(WARRANTY_STATUS[w.status])}</span>

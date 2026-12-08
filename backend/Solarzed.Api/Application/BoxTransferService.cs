@@ -36,7 +36,7 @@ public record HolderDetail(string? Phone, string? Name, string? FirstName, strin
 /// <param name="UsedM">Meters recorded on the installations made from this roll.</param>
 /// <param name="Installs">Installations (warranties) registered from this roll.</param>
 public record HeldBox(string Id, string Product, string Type, string? RollId, DateTime? HeldSince,
-    string? ProductName = null, decimal? LengthM = null, decimal? WidthCm = null, int? FilmYears = null, int? InstallYears = null,
+    string? ProductName = null, decimal? LengthM = null, decimal? WidthCm = null, int? FilmMonths = null, int? InstallYears = null,
     int? Vlt = null, int? Tser = null, int? Uv = null, int? Irr = null, decimal? ThicknessMil = null, bool Void = false,
     decimal? RemainingM = null, decimal UsedM = 0, int Installs = 0, DateTime? ActivatedAt = null);
 /// <param name="Used">Rolls the account already started using on vehicles and still holds.</param>
@@ -170,7 +170,7 @@ public class BoxTransferService(AppDbContext db)
             // An unused carton still has its whole roll; a used one keeps the running balance recorded at each install.
             var remaining = x.RemainingLengthM ?? (x.ActivatedAt == null ? roll?.LengthM : null);
             return new HeldBox(x.Id, x.Product, x.Type.ToString().ToLowerInvariant(), x.RollId, x.HeldSince,
-                NormalizeHolder(p?.Name), roll?.LengthM ?? x.RemainingLengthM, roll?.WidthCm, x.FilmYears, x.InstallYears,
+                NormalizeHolder(p?.Name), roll?.LengthM ?? x.RemainingLengthM, roll?.WidthCm, p?.WarrantyMonths ?? x.FilmMonths, x.InstallYears,
                 p?.Vlt, p?.Tser, p?.Uv, p?.Irr, p?.ThicknessMil, roll?.Status == RollStatus.Void,
                 remaining, used?.Used ?? 0, used?.Count ?? 0, x.ActivatedAt);
         }).ToArray();

@@ -3,6 +3,12 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Solarzed.Api.Domain;
 
+/// <summary>
+/// Tracked: the roll passes from buyer to buyer by transfer, and only the installer holding it registers the warranty.
+/// Serial: no transfer needed; the last buyer enters the Serial Number and the warranty is activated.
+/// </summary>
+public enum WarrantyMode { Tracked, Serial }
+
 public class Product
 {
     [Key, MaxLength(24)] public string Code { get; set; } = "";
@@ -19,5 +25,6 @@ public class Product
     public int? Irr { get; set; }         // IR Rejection at 950nm %
     public int? Uv { get; set; }          // UV Rejection %
     public int? Tser { get; set; }        // Total Solar Energy Rejection %
-    public int? WarrantyYears { get; set; }
+    public int? WarrantyMonths { get; set; }
+    public WarrantyMode WarrantyMode { get; set; } = WarrantyMode.Tracked;
 }

@@ -326,6 +326,25 @@ public class PortalController(PortalService portal, BoxTransferService transfers
         return Ok(new { warranties = me.Phone is { } phone ? await portal.Warranties(phone) : Array.Empty<WarrantyPublic>() });
     }
 
+    /// <summary>The owner rates the installer of an active warranty (1–5 stars); it counts in the installer's score.</summary>
+    [HttpPost("warranties/{reference}/rating")]
+    public async Task<IActionResult> Rate(string reference, [FromBody] PortalRatingRequest request, CancellationToken ct)
+    {
+        if (request.Stars is < 1 or > 5) return BadRequest(new { error = "Choose 1 to 5 stars." });
+        var me = await Me();
+        var code = Confidential.Unref(reference);
+        if (code == null || me.Phone is not { } phone) return NotFound(new { error = "Warranty not found." });
+        var variants = PortalService.PhoneVariants(phone);
+        var w = await db.WarrantyRegistrations.FirstOrDefaultAsync(x => x.Code == code && variants.Contains(x.Phone), ct);
+        if (w == null) return NotFound(new { error = "Warranty not found." });
+        if (w.Status != WarrantyStatus.Active || w.InstallerPhone == null)
+            return Conflict(new { error = "Only an active warranty registered by an installer can be rated." });
+        AuditLog.Add(db, "portal:" + phone, "warranty", w.Code, "rated", AuditLog.Diff(("rating", w.Rating, request.Stars)));
+        w.Rating = request.Stars;
+        await db.SaveChangesAsync(ct);
+        return Ok(new { rating = w.Rating });
+    }
+
     // ── Returns (مرجوعی): customer claims on the installer's installations, and the installer's score ──
 
     /// <summary>
@@ -338,14 +357,19 @@ public class PortalController(PortalService portal, BoxTransferService transfers
         var me = await Me();
         if (me.Phone is not { } phone || me.Partner != PartnerStatus.Approved) return Ok(new { items = Array.Empty<object>(), score = (object?)null });
         var installs = await db.WarrantyRegistrations.AsNoTracking().Where(w => w.InstallerPhone == phone)
-            .Select(w => new { w.Code, w.Status, w.Make, w.Model, w.Plate, w.Installed }).ToListAsync(ct);
+            .Select(w => new { w.Code, w.Status, w.Make, w.Model, w.Plate, w.Installed, w.Rating }).ToListAsync(ct);
         var codes = installs.Select(w => w.Code).ToList();
         var claims = await db.WarrantyClaims.AsNoTracking().Where(c => codes.Contains(c.WarrantyCode)).OrderByDescending(c => c.CreatedAt).ToListAsync(ct);
         var byCode = installs.ToDictionary(w => w.Code);
         var approved = installs.Count(w => w.Status == WarrantyStatus.Active);
         var rejected = installs.Count(w => w.Status == WarrantyStatus.Rejected);
         var returns = claims.Count(InstallerScoring.IsReturn);
-        var score = InstallerScoring.Score(approved, rejected, returns);
+        // Purchases: rolls transferred to this mobile and still held, used or not.
+        var rolls = await db.BoxLabels.CountAsync(b => b.HolderPhone == phone, ct);
+        var activeMonths = installs.Where(w => w.Status == WarrantyStatus.Active).Select(w => (w.Installed.Year, w.Installed.Month)).Distinct().Count();
+        var stars = installs.Where(w => w.Status == WarrantyStatus.Active && w.Rating != null).Select(w => w.Rating!.Value).ToList();
+        var ratingPoints = stars.Sum(InstallerScoring.RatingPoints);
+        var score = InstallerScoring.Score(approved, rejected, returns, rolls, activeMonths, ratingPoints);
         return Ok(new
         {
             items = claims.Select(c =>
@@ -361,6 +385,7 @@ public class PortalController(PortalService portal, BoxTransferService transfers
                 };
             }),
             score = new { approved, rejected, returns, open = claims.Count(c => c.Stage != ClaimStage.Closed && c.Decision == ClaimDecision.None), points = score,
+                rolls, activeMonths, ratings = stars.Count, averageRating = stars.Count == 0 ? (double?)null : Math.Round(stars.Average(), 1), ratingPoints,
                 tier = InstallerScoring.Tier(score), rules = InstallerScoring.Rules },
         });
     }
@@ -390,6 +415,7 @@ public class PortalController(PortalService portal, BoxTransferService transfers
     }
 }
 
+public record PortalRatingRequest(int Stars);
 public record PortalOtpRequest(string? Phone, string? Email, string? Channel);
 public record PortalLoginRequest(string ChallengeId, string Code);
 public record PortalBindRequest(string Identifier);

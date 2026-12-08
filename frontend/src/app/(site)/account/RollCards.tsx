@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { portalBox, type HeldBox, type RollDetail } from "@/lib/api";
 import InstallationPhotos from "@/components/InstallationPhotos";
-import { LOCALES, formatDate, type T } from "@/lib/i18n";
+import { warrantyTerm, LOCALES, formatDate, type T } from "@/lib/i18n";
 import { formatPhone } from "@/lib/countries";
 import { useLang, useT } from "@/lib/i18n/client";
 import own from "./account.module.css";
@@ -121,7 +121,7 @@ export default function RollCards({ rolls, phone, selected, onToggle, onToggleAl
   </>;
 }
 
-const rollYearsText = (t: T, b: HeldBox) => b.filmYears ? t("Film {n} yr", { n: b.filmYears }) : null;
+const rollYearsText = (t: T, b: HeldBox) => b.filmMonths ? `${t("Film warranty")}: ${warrantyTerm(t, b.filmMonths)}` : null;
 
 /** The warranty card's QR (it holds the roll's Serial Number), shown once the roll was activated on a vehicle. */
 function RollQr({ serial, t }: { serial: string; t: T }) {
@@ -156,7 +156,7 @@ function RollFacts({ box, t, n, date }: { box: HeldBox; t: T; n: (v: number) => 
     [t("Roll length"), total != null ? t("{n} m", { n: n(total) }) : null],
     [t("Meters used"), total != null || used ? t("{n} m", { n: n(used) }) : null],
     [t("Meters left"), left != null ? t("{n} m", { n: n(left) }) : null],
-    [t("Film warranty"), box.filmYears ? t("{n} years", { n: box.filmYears }) : null],
+    [t("Film warranty"), box.filmMonths ? warrantyTerm(t, box.filmMonths) : null],
     ["VLT", pct(box.vlt)], ["TSER", pct(box.tser)], ["UV", pct(box.uv)], ["IRR", pct(box.irr)],
     [t("Thickness"), box.thicknessMil != null ? `${n(box.thicknessMil)} mil` : null],
     [t("In your account since"), box.heldSince ? date(box.heldSince) : null],

@@ -92,6 +92,9 @@ public class WarrantyRegistration
     // When the "warranty active" SMS with the gold card link went out (null = not sent yet).
     public DateTime? CardSentAt { get; set; }
 
+    // The owner's satisfaction with the installer, 1–5 stars (null = not rated).
+    public int? Rating { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ReviewedAt { get; set; }
 

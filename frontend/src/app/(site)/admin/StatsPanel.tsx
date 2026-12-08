@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { adminStats, type StatsData, fa } from "@/lib/api";
+import { IRAN_TZ, adminStats, type StatsData, fa } from "@/lib/api";
 import { errorText } from "./AdminKit";
 import { date, EMPTY, type Filters, InstallerDialog, MultiFilter, n, split, type Tab, TABS, validFilters } from "./StatsKit";
 import StatsViews from "./StatsViews";
@@ -121,7 +121,7 @@ export default function StatsPanel() {
     {(validation || error) && <div role="alert" className={s.errorText}>{validation || error}{!validation && <button className={s.ghost} onClick={() => setReload(v => v + 1)}>تلاش دوباره</button>}</div>}
     {message && <p role="status" className={c.note}>{message}</p>}
     <div role="status" aria-live="polite" className={c.resultBar}>{validation || error ? "آمار جدید دریافت نشد." : loading || stale ? "در حال دریافت آمار مطابق فیلترها…" : data ? n(data.kpis.installations) + " نصب · " + n(data.kpis.rollsDelivered) + " رول تحویل · " + n(data.installers.length) + " پرونده نصاب" : "داده‌ای بارگذاری نشده است."}
-      {data && <span>بازه: {date(data.range.from)} تا {date(data.range.to)} · آخرین دریافت: {new Date(data.generatedAt).toLocaleTimeString("fa-IR")}</span>}</div>
+      {data && <span>بازه: {date(data.range.from)} تا {date(data.range.to)} · آخرین دریافت: {new Date(data.generatedAt).toLocaleTimeString("fa-IR", IRAN_TZ)}</span>}</div>
     {data && <div className={stale || loading ? c.busy : undefined} aria-busy={loading || stale} inert={stale}>
       <p className={c.comparison}>مقایسه با {date(data.comparison.from)} تا {date(data.comparison.to)}؛ تغییر نرخ‌ها با واحد درصد نمایش داده می‌شود. وضعیت پرونده‌های هر دو دوره، وضعیت فعلی آن‌هاست.</p>
       <div className={c.tabs} role="tablist" aria-label="نماهای داشبورد">{TABS.map(([value, label]) => <button type="button" role="tab" id={"stats-tab-" + value} aria-controls="stats-panel" aria-selected={tab === value} key={value} onClick={() => setTab(value)} className={tab === value ? c.tabActive : ""}>{label}</button>)}</div>

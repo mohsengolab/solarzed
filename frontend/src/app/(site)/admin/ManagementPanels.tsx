@@ -1,29 +1,37 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { adminSession, adminUsers, adminCreateUser, adminUpdateUser, adminResetPassword, managementFetch, fa, FA_DATE, qs, type AdminUserRow, type AdminRole, type Paged } from "@/lib/api";
+import { adminSession, adminUsers, adminCreateUser, adminUpdateUser, adminResetPassword, managementFetch, fa, FA_DATE, IRAN_TZ, qs, type AdminUserRow, type AdminRole, type Paged } from "@/lib/api";
 import s from "./admin.module.css";
 import { usePaged, SortTh, Pager, FilterBar, countActive, downloadExcel, errorText as message } from "./AdminKit";
 import { useCan } from "./RolesPanel";
 import { formatPhone } from "@/lib/countries";
 
+type WarrantyMode = "tracked" | "serial";
+const MODE: Record<WarrantyMode, string> = { tracked: "گارانتی با ردیابی", serial: "گارانتی با سریال" };
+const num = (v: number) => v.toLocaleString("fa-IR");
+const term = (months: number) => months % 12 === 0 ? `${num(months / 12)} سال` : `${num(months)} ماه`;
 type Product = { code: string; name: string; type: string; series: string; description: string; archived: boolean; updatedAt?: string;
-  thicknessMil?: number | null; vlt?: number | null; irr?: number | null; uv?: number | null; tser?: number | null; warrantyYears?: number | null };
+  thicknessMil?: number | null; vlt?: number | null; irr?: number | null; uv?: number | null; tser?: number | null; warrantyMonths?: number | null; warrantyMode: WarrantyMode };
 const empty: Product = { code: "", name: "", type: "tint", series: "", description: "", archived: false,
-  thicknessMil: null, vlt: null, irr: null, uv: null, tser: null, warrantyYears: null };
+  thicknessMil: null, vlt: null, irr: null, uv: null, tser: null, warrantyMonths: null, warrantyMode: "tracked" };
 const P_EMPTY = { q: "", type: "", series: "", availability: "" };
 
 export function ProductsPanel() {
   const canEdit = useCan()("products.edit");
   const [form, setForm] = useState<Product>(empty);
   const [editing, setEditing] = useState(false);
+  // Months per unit of the warranty field: 12 = entered in years, 1 = in months. Stored in months.
+  const [unit, setUnit] = useState<1 | 12>(12);
+  const [rolls, setRolls] = useState<Record<string, { active: number; inactive: number }>>({});
   const [f, setF] = useState(P_EMPTY);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [seriesList, setSeriesList] = useState<string[]>([]);
   const load = useCallback(async (query: string) => {
-    const r = await managementFetch<Paged<Product> & { series: string[] }>(`products${query}`);
+    const r = await managementFetch<Paged<Product> & { series: string[]; rolls: Record<string, { active: number; inactive: number }> }>(`products${query}`);
     setSeriesList(r.series);
+    setRolls(r.rolls);
     return r;
   }, []);
   const list = usePaged<Product>(load, f, { sort: "code", dir: "asc", pageSize: 50 });
@@ -32,7 +40,7 @@ export function ProductsPanel() {
   async function save(e: FormEvent) {
     e.preventDefault(); setBusy(true); setMsg("");
     try {
-      // Everything but the model (the numeric code, e.g. 1015) is editable; the model identifies the product.
+      // Everything but the model (e.g. 1015 or PC15) is editable; the model identifies the product.
       await managementFetch<Product>(editing ? `products/${encodeURIComponent(form.code)}` : "products", form, editing ? "PUT" : "POST");
       list.reload(); setForm(empty); setEditing(false); setMsg("محصول ذخیره شد.");
     } catch (e) { setMsg(message(e)); } finally { setBusy(false); }
@@ -51,7 +59,7 @@ export function ProductsPanel() {
     {canEdit && <form className={`${s.card} ${s.adminForm}`} onSubmit={save}>
       <h2>{editing ? "ویرایش محصول" : "تعریف محصول"}</h2>
       <div className={s.row2}>
-        <label>مدل<input required maxLength={editing ? 24 : 12} pattern={editing ? undefined : "[0-9]+"} inputMode="numeric" disabled={editing} value={form.code} placeholder="مثلاً 1015" onChange={e => setForm({ ...form, code: e.target.value.replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\D+/g, "") })} dir="ltr" /></label>
+        <label>مدل<input required maxLength={24} pattern="[A-Za-z0-9\-]+" title="حروف انگلیسی، عدد و خط تیره" disabled={editing} value={form.code} placeholder="مثلاً PC15 یا 1015" onChange={e => setForm({ ...form, code: e.target.value.replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\s+/g, "-").replace(/[^A-Za-z0-9-]+/g, "").toUpperCase() })} dir="ltr" /></label>
         <label>برند<input required maxLength={120} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
         <label>نوع محصول<select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}><option value="tint">فیلم شیشه</option><option value="ppf">فیلم محافظ رنگ (شامل Color PPF)</option></select></label>
         <label>سری<input maxLength={80} list="series-options" value={form.series} onChange={e => setForm({ ...form, series: e.target.value })} /></label>
@@ -65,7 +73,9 @@ export function ProductsPanel() {
         <label>IRR% (950nm)<input type="number" min="0" max="100" placeholder="درصد رد مادون قرمز" value={form.irr ?? ""} onChange={e => setForm({ ...form, irr: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
         <label>UV%<input type="number" min="0" max="100" placeholder="درصد رد UV" value={form.uv ?? ""} onChange={e => setForm({ ...form, uv: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
         <label>TSER%<input type="number" min="0" max="100" placeholder="رد کل انرژی خورشیدی" value={form.tser ?? ""} onChange={e => setForm({ ...form, tser: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
-        <label>گارانتی (سال)<input type="number" min="1" max="30" placeholder="مثلاً ۷" value={form.warrantyYears ?? ""} onChange={e => setForm({ ...form, warrantyYears: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
+        <label>مدت گارانتی<input type="number" min="1" max={360 / unit} step="1" placeholder={unit === 12 ? "مثلاً ۷" : "مثلاً ۳۰"} value={form.warrantyMonths != null ? form.warrantyMonths / unit : ""} onChange={e => setForm({ ...form, warrantyMonths: e.target.value ? Number(e.target.value) * unit : null })} dir="ltr" /></label>
+        <label>واحد گارانتی<select value={unit} onChange={e => { const next = Number(e.target.value) as 1 | 12; setForm({ ...form, warrantyMonths: form.warrantyMonths != null ? form.warrantyMonths / unit * next : null }); setUnit(next); }}><option value={12}>سال</option><option value={1}>ماه</option></select></label>
+        <label>نوع گارانتی<select value={form.warrantyMode} onChange={e => setForm({ ...form, warrantyMode: e.target.value as WarrantyMode })}><option value="tracked">گارانتی با ردیابی — خریداران رول را به هم انتقال می‌دهند</option><option value="serial">گارانتی با سریال — آخرین خریدار سریال را می‌زند و فعال می‌شود</option></select></label>
       </div>
       {<label>وضعیت عرضه<select value={String(form.archived)} onChange={e => setForm({ ...form, archived: e.target.value === "true" })}><option value="false">فعال</option><option value="true">بایگانی — برای موجودی جدید در دسترس نیست</option></select></label>}
       <div className={s.filters}><button className={s.btnPrimary} disabled={busy}>{busy ? "در حال ذخیره…" : "ذخیره محصول"}</button>{editing && <button type="button" className={s.ghost} onClick={() => { setEditing(false); setForm(empty); }}>لغو ویرایش</button>}</div>
@@ -80,14 +90,15 @@ export function ProductsPanel() {
     {list.error && <p role="alert" className={s.errorText}>{list.error}</p>}
     <div className={s.card}><table className={`${s.table} ${list.loading ? s.tableBusy : ""}`}><thead><tr>
       <SortTh column="code" label="مدل" {...sortProps} /><SortTh column="name" label="برند" {...sortProps} /><SortTh column="type" label="نوع" {...sortProps} />
-      <SortTh column="series" label="سری" {...sortProps} /><th>VLT%</th><th>IRR%</th><th>TSER%</th><th>گارانتی</th><th>وضعیت</th><SortTh column="updatedAt" label="به‌روزرسانی" {...sortProps} />{canEdit && <th>عملیات</th>}</tr></thead><tbody>
+      <SortTh column="series" label="سری" {...sortProps} /><th>VLT%</th><th>IRR%</th><th>TSER%</th><th>گارانتی</th><th>نوع گارانتی</th><th>رول‌های موجود</th><th>وضعیت</th><SortTh column="updatedAt" label="به‌روزرسانی" {...sortProps} />{canEdit && <th>عملیات</th>}</tr></thead><tbody>
       {list.items.map(p => <tr key={p.code}><td><code dir="ltr">{p.code}</code></td><td>{p.name}</td><td>{p.type}</td><td>{p.series}</td>
         <td dir="ltr">{p.vlt != null ? p.vlt : "—"}</td><td dir="ltr">{p.irr != null ? p.irr : "—"}</td>
-        <td dir="ltr">{p.tser != null ? p.tser : "—"}</td><td dir="ltr">{p.warrantyYears != null ? `${p.warrantyYears}Y` : "—"}</td>
+        <td dir="ltr">{p.tser != null ? p.tser : "—"}</td><td>{p.warrantyMonths != null ? term(p.warrantyMonths) : "—"}</td><td>{MODE[p.warrantyMode]}</td>
+        <td><b>{num((rolls[p.code]?.active ?? 0) + (rolls[p.code]?.inactive ?? 0))}</b><small style={{ display: "block", opacity: .7 }}>{num(rolls[p.code]?.active ?? 0)} فعال · {num(rolls[p.code]?.inactive ?? 0)} غیرفعال</small></td>
         <td><span className={s.badge} data-tone={p.archived ? "muted" : "active"}>{p.archived ? "بایگانی" : "فعال"}</span></td>
-        <td>{p.updatedAt ? new Date(p.updatedAt).toLocaleDateString(FA_DATE) : "—"}</td>
+        <td>{p.updatedAt ? new Date(p.updatedAt).toLocaleDateString(FA_DATE, IRAN_TZ) : "—"}</td>
         {canEdit && <td>
-          <button type="button" className={s.ghost} onClick={() => { setForm({ ...empty, ...p }); setEditing(true); setMsg(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}>ویرایش {p.code}</button>
+          <button type="button" className={s.ghost} onClick={() => { setForm({ ...empty, ...p }); setUnit(p.warrantyMonths != null && p.warrantyMonths % 12 !== 0 ? 1 : 12); setEditing(true); setMsg(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}>ویرایش {p.code}</button>
           <button type="button" className={s.danger} disabled={busy} onClick={() => remove(p.code)}>حذف</button>
         </td>}</tr>)}
     </tbody></table>
@@ -128,7 +139,7 @@ export function CustomersPanel() {
         if (page * 200 >= r.total) break;
       }
       downloadExcel("customers", rows.map(r => ({ ...r, status: C_STATUS[r.status] ?? r.status, type: C_TYPE[r.type] ?? r.type,
-        createdAt: r.createdAt ? new Date(r.createdAt).toLocaleDateString(FA_DATE) : "" })), [
+        createdAt: r.createdAt ? new Date(r.createdAt).toLocaleDateString(FA_DATE, IRAN_TZ) : "" })), [
         ["owner", "مشتری"], ["phone", "موبایل"], ["make", "برند خودرو"], ["model", "مدل خودرو"], ["vin", "VIN"], ["plate", "پلاک"],
         ["code", "کد گارانتی"], ["type", "نوع محصول"], ["status", "وضعیت"], ["filmSerial", "ROLL NO"], ["invoiceNumber", "شماره فاکتور"],
         ["installer", "نصاب"], ["country", "کشور"], ["installed", "تاریخ نصب"], ["filmEnds", "پایان گارانتی فیلم"], ["createdAt", "تاریخ ثبت"],

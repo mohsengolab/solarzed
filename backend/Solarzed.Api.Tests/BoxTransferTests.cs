@@ -148,7 +148,7 @@ public class BoxTransferTests
         // The held rolls carry their features.
         var box = Assert.Single((await f.Transfers.Mine(RepA)).Boxes);
         Assert.Equal(150, box.LengthM);
-        Assert.Equal(5, box.FilmYears);
+        Assert.Equal(60, box.FilmMonths);
         Assert.False(box.Void);
     }
 

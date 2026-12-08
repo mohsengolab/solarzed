@@ -165,11 +165,11 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
         if (Paging.Term(f.Installer) is { } installer) query = query.Where(w => w.Installer.Contains(installer) || w.SellerName.Contains(installer));
         if (f.InstalledFrom is { } inFrom) query = query.Where(w => w.Installed >= inFrom);
         if (f.InstalledTo is { } inTo) query = query.Where(w => w.Installed <= inTo);
-        if (f.CreatedFrom is { } crFrom) { var from = crFrom.ToDateTime(TimeOnly.MinValue); query = query.Where(w => w.CreatedAt >= from); }
-        if (f.CreatedTo is { } crTo) { var to = crTo.AddDays(1).ToDateTime(TimeOnly.MinValue); query = query.Where(w => w.CreatedAt < to); }
+        if (f.CreatedFrom is { } crFrom) { var from = IranTime.StartUtc(crFrom); query = query.Where(w => w.CreatedAt >= from); }
+        if (f.CreatedTo is { } crTo) { var to = IranTime.StartUtc(crTo.AddDays(1)); query = query.Where(w => w.CreatedAt < to); }
         if (f.ExpiringDays is int days and > 0 and <= 3650)
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = IranTime.Today;
             var until = today.AddDays(days);
             query = query.Where(w => w.FilmEnds != null && w.FilmEnds >= today && w.FilmEnds <= until);
         }
@@ -231,16 +231,11 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
         if (st == WarrantyStatus.Active)
         {
             var setting = await db.CoverageSettings.FirstOrDefaultAsync() ?? new CoverageSetting();
-            if (w.Type == WarrantyType.Tint)
-            {
-                if (setting.TintFilmYears.HasValue)
-                    w.FilmEnds = WarrantyService.AddYears(w.Installed, setting.TintFilmYears.Value);
-            }
-            else
-            {
-                if (setting.PpfFilmYears.HasValue)
-                    w.FilmEnds = WarrantyService.AddYears(w.Installed, setting.PpfFilmYears.Value);
-            }
+            // The product's own warranty wins, as at activation; Settings is the fallback.
+            var model = w.RollId == null ? null : await db.Rolls.Where(r => r.Id == w.RollId).Select(r => r.ModelCode).FirstOrDefaultAsync();
+            var months = model == null ? null : await db.Products.Where(p => p.Code == model).Select(p => p.WarrantyMonths).FirstOrDefaultAsync();
+            months ??= 12 * (w.Type == WarrantyType.Tint ? setting.TintFilmYears : setting.PpfFilmYears);
+            if (months is { } n) w.FilmEnds = WarrantyService.AddMonths(w.Installed, n);
         }
 
         // The previous status and note stay in the change log; the decision never silently overwrites history.
@@ -284,9 +279,12 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
         if (!string.IsNullOrEmpty(f.Qc) && Enum.TryParse<RollQc>(f.Qc, true, out var qc) && Enum.IsDefined(qc))
             query = query.Where(r => r.Qc == qc);
         if (!string.IsNullOrEmpty(f.Status) && Enum.TryParse<RollStatus>(f.Status, true, out var st) && Enum.IsDefined(st))
-            query = query.Where(r => r.Status == st);
-        if (f.ReceivedFrom is { } rf) { var from = rf.ToDateTime(TimeOnly.MinValue); query = query.Where(r => r.ReceivedAt >= from); }
-        if (f.ReceivedTo is { } rt) { var to = rt.AddDays(1).ToDateTime(TimeOnly.MinValue); query = query.Where(r => r.ReceivedAt < to); }
+            // "Consumed" also means finished: less than 0.8 m left on the roll.
+            query = st == RollStatus.Consumed
+                ? query.Where(r => r.Status == st || r.Status != RollStatus.Void && db.BoxLabels.Any(b => b.RollId == r.Id && b.RemainingLengthM < RollService.FinishedBelowM))
+                : query.Where(r => r.Status == st);
+        if (f.ReceivedFrom is { } rf) { var from = IranTime.StartUtc(rf); query = query.Where(r => r.ReceivedAt >= from); }
+        if (f.ReceivedTo is { } rt) { var to = IranTime.StartUtc(rt.AddDays(1)); query = query.Where(r => r.ReceivedAt < to); }
         if (f.HasInstalls is bool used)
             query = used ? query.Where(r => db.WarrantyRegistrations.Any(w => w.RollId == r.Id))
                          : query.Where(r => !db.WarrantyRegistrations.Any(w => w.RollId == r.Id));
@@ -346,13 +344,14 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
         {
             items = result.Items.Select(r => new
             {
-                Id = SeesCodes ? r.Id : null, r.Number, r.RollNo, r.ModelCode, r.Type, r.Batch, r.Supplier, r.HistoryJson, r.WidthCm, r.LengthM,
+                Id = SeesCodes ? r.Id : null, r.Number, r.RollNo, r.ModelCode, r.Type, r.Batch, r.Supplier, r.HistoryJson, r.WidthCm, r.LengthM, r.MaxInstalls,
                 Qc = r.Qc.ToString().ToLower(), Status = r.Status.ToString().ToLower(),
                 r.WarehouseId, r.HolderUserId, Location = Location(r), LastTransfer = lastMoves.GetValueOrDefault(r.Id),
                 r.ReceivedAt,
                 Installs = counts.GetValueOrDefault(r.Id, 0),
                 Cards = cards.GetValueOrDefault(r.Id, 0),
                 RemainingM = RemainingM(r),
+                Finished = r.Status == RollStatus.Consumed || RemainingM(r) < RollService.FinishedBelowM,
                 UsedM = usedMeters.GetValueOrDefault(r.Id, 0)
             }),
             total = result.Total, page = result.Page, pageSize = result.PageSize
@@ -390,6 +389,8 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
             return BadRequest(new { error = "Product is archived or its type does not match." });
         if (req.WidthCm is { } w && (w <= 0 || w > 1000)) return BadRequest(new { error = "Width must be between 0 and 1000 cm." });
         if (req.LengthM is { } l && (l <= 0 || l > 10000)) return BadRequest(new { error = "Length must be between 0 and 10000 m." });
+        if (req.MaxInstalls is not (>= 1 and <= RollService.MaxInstallsLimit))
+            return BadRequest(new { error = "Enter the allowed number of installations as a whole number (1–1000)." });
         if (req.WarehouseId is { } wh && !await db.Warehouses.AnyAsync(x => x.Id == wh && !x.Archived))
             return BadRequest(new { error = "Choose an active warehouse." });
         // Technical specs belong to the product and are fixed there; a receipt never changes them.
@@ -493,7 +494,7 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
         if (roll == null) return NotFound();
         id = roll.Id;
         // Other staff may only move a roll (location) and change its stock status.
-        if (!SeesCodes) req = req with { Qc = null, Batch = null, Supplier = null, WidthCm = null, LengthM = null, RollNo = null };
+        if (!SeesCodes) req = req with { Qc = null, Batch = null, Supplier = null, WidthCm = null, LengthM = null, RollNo = null, MaxInstalls = null };
 
         var st = roll.Status;
         var qc = roll.Qc;
@@ -510,6 +511,8 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
             return BadRequest(new { error = "Supplier code must be exactly 3 English letters." });
         if (req.WidthCm is { } w && (w <= 0 || w > 1000)) return BadRequest(new { error = "Width must be between 0 and 1000 cm." });
         if (req.LengthM is { } l && (l <= 0 || l > 10000)) return BadRequest(new { error = "Length must be between 0 and 10000 m." });
+        if (req.MaxInstalls is < 1 or > RollService.MaxInstallsLimit)
+            return BadRequest(new { error = "Enter the allowed number of installations as a whole number (1–1000)." });
         var rollNo = string.IsNullOrWhiteSpace(req.RollNo) ? roll.RollNo : BoxLabelService.NormalizeSerial(req.RollNo);
         if (rollNo != roll.RollNo)
         {
@@ -558,6 +561,7 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
             ("batch", before.Batch, string.IsNullOrWhiteSpace(req.Batch) ? before.Batch : req.Batch.Trim()),
             ("supplier", before.Supplier, supplier ?? before.Supplier),
             ("widthCm", before.WidthCm, req.WidthCm ?? before.WidthCm), ("lengthM", before.LengthM, req.LengthM ?? before.LengthM),
+            ("maxInstalls", roll.MaxInstalls, req.MaxInstalls ?? roll.MaxInstalls),
             ("warehouseId", roll.WarehouseId, warehouseId), ("holderUserId", roll.HolderUserId, holderUserId)), req.Note);
         roll.WarehouseId = warehouseId;
         roll.HolderUserId = holderUserId;
@@ -568,6 +572,7 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
         if (supplier != null) roll.Supplier = supplier;
         if (req.WidthCm is { } width) roll.WidthCm = width;
         if (req.LengthM is { } length) roll.LengthM = length;
+        if (req.MaxInstalls is { } maxInstalls) roll.MaxInstalls = maxInstalls;
 
         // append to history
         var history = JsonSerializer.Deserialize<List<JsonElement>>(roll.HistoryJson) ?? [];
@@ -581,7 +586,7 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
             {
                 at = transfer.At, action = "moved",
                 note = $"{transfer.From} → {transfer.To}" + (transfer.Info is { } info ? $" · {info}" : "")
-                    + (transfer.DeliveredAt is { } at ? $" · delivered {at:yyyy-MM-dd HH:mm} UTC" : "")
+                    + (transfer.DeliveredAt is { } at ? $" · delivered {IranTime.FromUtc(at):yyyy-MM-dd HH:mm}" : "")
             })).RootElement);
         roll.HistoryJson = JsonSerializer.Serialize(history);
 
@@ -737,7 +742,7 @@ public class RollSearch
 }
 public record DecisionRequest(string Status, string? Note);
 public record UpdateRollRequest(string? Status, string? Qc, string? Note, string? Batch = null, string? Supplier = null, decimal? WidthCm = null, decimal? LengthM = null, string? RollNo = null, string? Location = null,
-    string? TransferInfo = null, DateTime? DeliveredAt = null);
+    string? TransferInfo = null, DateTime? DeliveredAt = null, int? MaxInstalls = null);
 public record RollLocation(string Kind, int Id, string Name, string? Phone);
 public record RollHistoryEvent(DateTime At, string Kind, string? From, string? To, string? Detail, DateTime? DeliveredAt, string? By,
     DateOnly? Installed = null, string? Status = null, string? ApprovedBy = null);

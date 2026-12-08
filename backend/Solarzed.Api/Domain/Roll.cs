@@ -43,6 +43,9 @@ public class Roll
     [Column(TypeName = "decimal(7,2)")] public decimal? WidthCm { get; set; }
     [Column(TypeName = "decimal(7,2)")] public decimal? LengthM { get; set; }
 
+    // Most vehicles that may get a warranty from this roll (تعداد مجاز نصب). Null on rolls received before the limit existed.
+    public int? MaxInstalls { get; set; }
+
     public DateTime ReceivedAt { get; set; } = DateTime.UtcNow;
 
     [Column(TypeName = "nvarchar(max)")]

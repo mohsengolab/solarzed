@@ -43,11 +43,26 @@ export default function ReturnsSection() {
       </div>
       <dl className={css.facts}>
         <div><dt>{t("Approved installations")}</dt><dd>{score.approved} <small>({t("{n} points each", { n: `+${score.rules.perApproved}` })})</small></dd></div>
+        <div><dt>{t("Rolls purchased")}</dt><dd>{score.rolls} <small>({t("{n} points each", { n: `+${score.rules.perRoll}` })})</small></dd></div>
+        <div><dt>{t("Active months")}</dt><dd>{score.activeMonths} <small>({t("{n} points each", { n: `+${score.rules.perActiveMonth}` })})</small></dd></div>
+        <div><dt>{t("Customer satisfaction")}</dt><dd>{score.averageRating != null ? `${score.averageRating} ★` : "—"} <small>({t("{n} ratings, {p} points", { n: score.ratings, p: score.ratingPoints })})</small></dd></div>
         <div><dt>{t("Sent back by the counter")}</dt><dd>{score.rejected} <small>({t("{n} points each", { n: score.rules.perRejected })})</small></dd></div>
         <div><dt>{t("Returns")}</dt><dd>{score.returns} <small>({t("{n} points each", { n: score.rules.perReturn })})</small></dd></div>
         <div><dt>{t("Requests under review")}</dt><dd>{score.open}</dd></div>
       </dl>
     </div>}
+    {score && <details className={css.item} style={{ marginBottom: 16 }}>
+      <summary style={{ cursor: "pointer", fontWeight: 700 }}>{t("How the score works")}</summary>
+      <ul style={{ margin: "10px 0 0", paddingInlineStart: 20, fontSize: 14, lineHeight: 2 }}>
+        <li>{t("Purchase: each roll transferred to you that you still hold or have used: {n} points", { n: `+${score.rules.perRoll}` })}</li>
+        <li>{t("Installation: each installation the counter approves: {n} points", { n: `+${score.rules.perApproved}` })}</li>
+        <li>{t("Regular activity: each month with an approved installation: {n} points", { n: `+${score.rules.perActiveMonth}` })}</li>
+        <li>{t("Customer satisfaction: 5 stars {a}, 4 stars {b}, 3 stars {c}, 2 stars {d}, 1 star {e} points", { a: `+${score.rules.ratings["5"]}`, b: `+${score.rules.ratings["4"]}`, c: score.rules.ratings["3"], d: score.rules.ratings["2"], e: score.rules.ratings["1"] })}</li>
+        <li>{t("Sent back by the counter: {n} points", { n: score.rules.perRejected })}</li>
+        <li>{t("Return caused by the installation: {n} points", { n: score.rules.perReturn })}</li>
+        <li>{t("Levels: Silver from {a}, Gold from {b}, Platinum from {c}, Diamond from {d} points", { a: score.rules.tiers.silver, b: score.rules.tiers.gold, c: score.rules.tiers.platinum, d: score.rules.tiers.diamond })}</li>
+      </ul>
+    </details>}
     {items === null ? <p>{t("Loading…")}</p> : items.length === 0
       ? <p className={own.muted}>{t("No customer has sent a warranty request for your installations.")}</p>
       : <ul className={css.list}>{items.map(r => <li key={r.id} className={css.item} data-penalty={r.penalty < 0 ? "" : undefined}>

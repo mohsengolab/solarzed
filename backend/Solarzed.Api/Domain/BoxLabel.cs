@@ -12,7 +12,7 @@ public class BoxLabel
     [MaxLength(60)] public string? RollId { get; set; }
     [MaxLength(24)] public string Product { get; set; } = default!;
     public WarrantyType Type { get; set; }
-    public int FilmYears { get; set; }
+    public int FilmMonths { get; set; }
     public int? InstallYears { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ActivatedAt { get; set; }
