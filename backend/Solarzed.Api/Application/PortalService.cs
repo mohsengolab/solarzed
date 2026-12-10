@@ -276,7 +276,9 @@ public class PortalService(AppDbContext db, IActivationSmsSender sms, IEmailSend
         var photos = await db.WarrantyPhotos.Where(p => codes.Contains(p.WarrantyCode)).GroupBy(p => p.WarrantyCode)
             .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count);
         return rows.Select(x => new InstallerWarranty(WarrantyService.ToPublic(x), MaskPhone(x.Phone), x.Country,
-            photos.GetValueOrDefault(x.Code), x.CreatedAt)).ToArray();
+            photos.GetValueOrDefault(x.Code), x.CreatedAt,
+            InstallerScoring.IsLate(x.Installed, x.CreatedAt), InstallerScoring.IsUnfixed(x.Status, x.ReviewedAt),
+            InstallerScoring.RowPoints(x.Status, x.Installed, x.CreatedAt, x.ReviewedAt, x.Rating))).ToArray();
     }
 
     /// <summary>Installation photos are shown to the vehicle's owner (warranty mobile) and to the installer who registered it.</summary>
@@ -311,7 +313,8 @@ public class PortalService(AppDbContext db, IActivationSmsSender sms, IEmailSend
 }
 
 /// <summary>A warranty an installer registered, with its review state.</summary>
-public record InstallerWarranty(WarrantyPublic Warranty, string OwnerPhoneMasked, string? Country, int Photos, DateTime CreatedAt);
+public record InstallerWarranty(WarrantyPublic Warranty, string OwnerPhoneMasked, string? Country, int Photos, DateTime CreatedAt,
+    bool Late = false, bool Unfixed = false, int Points = 0);
 
 public record PartnerApplyRequest(string? ShopName, string? Country, string? City);
 public record PortalProfileRequest(string? FirstName, string? LastName, string? Country, string? City, string? Job, string? Name, string? Company = null,

@@ -4,7 +4,8 @@ namespace Solarzed.Api.Application;
 
 /// <summary>
 /// Installer score used for the ranking in admin «آمار» and shown to the installer in their panel.
-/// Approved installations, purchased rolls, months with an approved installation and good customer ratings earn points; installations sent back by the counter and returns (مرجوعی: a customer claim the
+/// Approved installations, purchased rolls, months with an approved installation and good customer ratings earn points; installations sent back by the counter
+/// (more if left unfixed), late registrations, low ratings and returns (مرجوعی: a customer claim the
 /// counter accepted with the installation as the cause) cost points. Claims caused by the film, the vehicle or outside
 /// damage never count against the installer.
 /// </summary>
@@ -14,6 +15,30 @@ public static class InstallerScoring
     public const int PerRejected = -5;
     public const int PerReturn = -20;
 
+    /// <summary>Sent back and still not fixed (new photos) <see cref="UnfixedDays"/> days after the counter's decision: on top of <see cref="PerRejected"/>.</summary>
+    public const int PerUnfixed = -5;
+    public const int UnfixedDays = 14;
+
+    /// <summary>Registered more than <see cref="LateDays"/> days after the installation date (the warranty should be filed on the day of the job).</summary>
+    public const int PerLate = -3;
+    public const int LateDays = 7;
+
+    public static bool IsLate(DateOnly installed, DateTime createdAtUtc) =>
+        DateOnly.FromDateTime(IranTime.FromUtc(createdAtUtc)).DayNumber - installed.DayNumber > LateDays;
+
+    public static bool IsUnfixed(WarrantyStatus status, DateTime? reviewedAtUtc) =>
+        status == WarrantyStatus.Rejected && reviewedAtUtc is { } at && (DateTime.UtcNow - at).TotalDays > UnfixedDays;
+
+    /// <summary>
+    /// Points one registration earns or costs on its own (no rolls or active months): approved +, sent back −,
+    /// left unfixed −, registered late −, and the owner's rating.
+    /// </summary>
+    public static int RowPoints(WarrantyStatus status, DateOnly installed, DateTime createdAtUtc, DateTime? reviewedAtUtc, int? rating) =>
+        (status == WarrantyStatus.Active ? PerApproved : status == WarrantyStatus.Rejected ? PerRejected : 0)
+        + (IsUnfixed(status, reviewedAtUtc) ? PerUnfixed : 0)
+        + (IsLate(installed, createdAtUtc) ? PerLate : 0)
+        + (status == WarrantyStatus.Active && rating is { } r ? RatingPoints(r) : 0);
+
     /// <summary>Per roll bought: rolls transferred to the installer that they still hold (a roll sent on or back doesn't count).</summary>
     public const int PerRoll = 5;
     /// <summary>Per calendar month with at least one approved installation (regular trade).</summary>
@@ -22,9 +47,9 @@ public static class InstallerScoring
     /// <summary>Points for one owner rating (1–5 stars).</summary>
     public static int RatingPoints(int stars) => stars switch { >= 5 => 5, 4 => 2, 3 => 0, 2 => -5, _ => -10 };
 
-    public static int Score(int approved, int rejected, int returns, int rolls = 0, int activeMonths = 0, int ratingPoints = 0) =>
+    public static int Score(int approved, int rejected, int returns, int rolls = 0, int activeMonths = 0, int ratingPoints = 0, int unfixed = 0, int late = 0) =>
         Math.Max(0, approved * PerApproved + rejected * PerRejected + returns * PerReturn
-            + rolls * PerRoll + activeMonths * PerActiveMonth + ratingPoints);
+            + rolls * PerRoll + activeMonths * PerActiveMonth + ratingPoints + unfixed * PerUnfixed + late * PerLate);
 
     /// <summary>Bronze → Silver → Gold → Platinum → Diamond.</summary>
     public static string Tier(int score) => score switch
@@ -69,7 +94,7 @@ public static class InstallerScoring
     }
 
     public static object Rules => new { perApproved = PerApproved, perRejected = PerRejected, perReturn = PerReturn,
-        perRoll = PerRoll, perActiveMonth = PerActiveMonth, ratings = Enumerable.Range(1, 5).ToDictionary(s => s.ToString(), RatingPoints),
+        perRoll = PerRoll, perUnfixed = PerUnfixed, unfixedDays = UnfixedDays, perLate = PerLate, lateDays = LateDays, perActiveMonth = PerActiveMonth, ratings = Enumerable.Range(1, 5).ToDictionary(s => s.ToString(), RatingPoints),
         tiers = new { silver = 100, gold = 300, platinum = 600, diamond = 1000 },
         weights = Weights.ToDictionary(w => w.Key, w => w.Weight) };
 }

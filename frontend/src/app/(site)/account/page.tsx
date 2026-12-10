@@ -18,6 +18,7 @@ import { citiesOf, countryFromText, countryOfPhone, findCountry, formatPhone, is
 import type { CountryCode } from "libphonenumber-js/mobile";
 import ActivationFlow from "../activate/ActivationFlow";
 import ReturnsSection from "./ReturnsSection";
+import ReportSection from "./ReportSection";
 import ClaimsSection from "./ClaimsSection";
 import InstallerSection, { toCars } from "./InstallerSection";
 import { Empty, ListToolbar, Pager, useListView } from "./ListTools";
@@ -49,7 +50,7 @@ const ICONS: Record<string, string> = {
 };
 const Icon = ({ name }: { name: string }) => <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" d={ICONS[name]} /></svg>;
 
-type Tab = "overview" | "profile" | "rolls" | "transfer" | "warranty" | "claims" | "register" | "installations" | "returns" | "tickets";
+type Tab = "overview" | "profile" | "rolls" | "transfer" | "warranty" | "claims" | "register" | "installations" | "returns" | "report" | "tickets";
 const ALL_TABS: Tab[] = ["overview", "profile", "rolls", "transfer", "warranty", "claims", "register", "installations", "returns", "tickets"];
 const tabFromHash = (): Tab => { const h = typeof window === "undefined" ? "" : window.location.hash.slice(1); return (ALL_TABS as string[]).includes(h) ? h as Tab : "overview"; };
 
@@ -400,6 +401,7 @@ export default function AccountPage() {
       { id: "register" as Tab, label: t("Register installation") },
       { id: "installations" as Tab, label: t("Installations"), count: cars.length || undefined, hot: rejectedInstalls > 0 },
       { id: "returns" as Tab, label: t("Returns and score") },
+      { id: "report" as Tab, label: t("Work report") },
     ] : []),
     // Installers follow every warranty they registered under Installations, so they get no separate Warranties section.
     ...(installer ? [] : [
@@ -500,6 +502,7 @@ export default function AccountPage() {
         </section>}
 
         {view === "returns" && <ReturnsSection />}
+        {view === "report" && <ReportSection rows={installs} />}
 
         {view === "installations" && <InstallerSection user={user} view="installations" rows={installs} reload={loadInstalls} onRegister={() => go("register")} />}
 

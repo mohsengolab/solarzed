@@ -47,6 +47,8 @@ export default function ReturnsSection() {
         <div><dt>{t("Active months")}</dt><dd>{score.activeMonths} <small>({t("{n} points each", { n: `+${score.rules.perActiveMonth}` })})</small></dd></div>
         <div><dt>{t("Customer satisfaction")}</dt><dd>{score.averageRating != null ? `${score.averageRating} ★` : "—"} <small>({t("{n} ratings, {p} points", { n: score.ratings, p: score.ratingPoints })})</small></dd></div>
         <div><dt>{t("Sent back by the counter")}</dt><dd>{score.rejected} <small>({t("{n} points each", { n: score.rules.perRejected })})</small></dd></div>
+        <div><dt>{t("Sent back and not fixed")}</dt><dd>{score.unfixed} <small>({t("{n} points each", { n: score.rules.perUnfixed })})</small></dd></div>
+        <div><dt>{t("Late registrations")}</dt><dd>{score.late} <small>({t("{n} points each", { n: score.rules.perLate })})</small></dd></div>
         <div><dt>{t("Returns")}</dt><dd>{score.returns} <small>({t("{n} points each", { n: score.rules.perReturn })})</small></dd></div>
         <div><dt>{t("Requests under review")}</dt><dd>{score.open}</dd></div>
       </dl>
@@ -59,6 +61,8 @@ export default function ReturnsSection() {
         <li>{t("Regular activity: each month with an approved installation: {n} points", { n: `+${score.rules.perActiveMonth}` })}</li>
         <li>{t("Customer satisfaction: 5 stars {a}, 4 stars {b}, 3 stars {c}, 2 stars {d}, 1 star {e} points", { a: `+${score.rules.ratings["5"]}`, b: `+${score.rules.ratings["4"]}`, c: score.rules.ratings["3"], d: score.rules.ratings["2"], e: score.rules.ratings["1"] })}</li>
         <li>{t("Sent back by the counter: {n} points", { n: score.rules.perRejected })}</li>
+        <li>{t("Sent back and not fixed with new photos within {d} days: another {n} points", { d: score.rules.unfixedDays, n: score.rules.perUnfixed })}</li>
+        <li>{t("Late registration: registered more than {d} days after the installation date: {n} points", { d: score.rules.lateDays, n: score.rules.perLate })}</li>
         <li>{t("Return caused by the installation: {n} points", { n: score.rules.perReturn })}</li>
         <li>{t("Levels: Silver from {a}, Gold from {b}, Platinum from {c}, Diamond from {d} points", { a: score.rules.tiers.silver, b: score.rules.tiers.gold, c: score.rules.tiers.platinum, d: score.rules.tiers.diamond })}</li>
       </ul>

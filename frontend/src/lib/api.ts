@@ -732,13 +732,15 @@ export interface InstallerReturn {
   make: string; model: string; plate: string; installed: string; penalty: number;
 }
 export interface InstallerScore {
-  approved: number; rejected: number; returns: number; open: number; points: number; tier: string;
+  approved: number; rejected: number; returns: number; unfixed: number; late: number; open: number; points: number; tier: string;
   rolls: number; activeMonths: number; ratings: number; averageRating: number | null; ratingPoints: number;
-  rules: { perApproved: number; perRejected: number; perReturn: number; perRoll: number; perActiveMonth: number; ratings: Record<string, number>; tiers: Record<string, number> };
+  rules: { perApproved: number; perRejected: number; perReturn: number; perUnfixed: number; unfixedDays: number; perLate: number; lateDays: number; perRoll: number; perActiveMonth: number; ratings: Record<string, number>; tiers: Record<string, number> };
 }
 export function portalReturns() { return apiFetch<{ items: InstallerReturn[]; score: InstallerScore | null }>("/api/portal/returns"); }
 
-export interface InstallerWarranty { warranty: WarrantyPublic; ownerPhoneMasked: string; country: string | null; photos: number; createdAt: string }
+export interface InstallerWarranty { warranty: WarrantyPublic; ownerPhoneMasked: string; country: string | null; photos: number; createdAt: string;
+  /** Registered more than a week after the installation / sent back and not fixed for two weeks (both cost points). */
+  late: boolean; unfixed: boolean; points: number }
 export function portalInstallerWarranties() { return apiFetch<{ warranties: InstallerWarranty[] }>("/api/portal/partner/warranties"); }
 
 /** Shrinks a camera photo to at most 1600 px and re-encodes it as JPEG, so uploads stay small on mobile data. */
@@ -827,7 +829,7 @@ export interface StatsData {
   activity: { kind: string; at: string; subject: string; detail: string; reference: string }[];
   inventory: { partlyUsed: number; heldByStaff: number; voidRolls: number; remainingMeters: number; unknownLengths: number };
   dataQuality: { missingMeters: number; missingRoll: number; missingInstaller: number; mappedInstallers: number };
-  rules: { perApproved: number; perRejected: number; perReturn: number; perRoll: number; perActiveMonth: number; tiers: Record<string, number>; weights: Record<string, number> };
+  rules: { perApproved: number; perRejected: number; perReturn: number; perUnfixed: number; unfixedDays: number; perLate: number; lateDays: number; perRoll: number; perActiveMonth: number; tiers: Record<string, number>; weights: Record<string, number> };
   options: { countries: string[]; cities: { country: string; city: string }[]; models: { code: string; brand: string }[];
     installers: { phone: string; name: string }[]; distributors: { phone: string; name: string }[]; batches: string[]; makes: string[]; vehicles: { make: string; model: string }[] };
 }

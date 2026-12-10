@@ -29,7 +29,7 @@ const fixture: StatsData = {
   activity: [{ kind: "installation", at: "2026-10-10T00:00:00Z", subject: "Toyota Camry", detail: "نصاب آزمایشی یک", reference: "W-TEST" }],
   inventory: { partlyUsed: 0, heldByStaff: 0, voidRolls: 0, remainingMeters: 30, unknownLengths: 0 },
   dataQuality: { missingMeters: 0, missingRoll: 0, missingInstaller: 0, mappedInstallers: 2 },
-  rules: { perApproved: 10, perRejected: -5, perReturn: -20, perRoll: 5, perActiveMonth: 10, tiers: { silver: 100, gold: 500, platinum: 1000, diamond: 2000 }, weights: { volume: 30, satisfaction: 25, quality: 20, registration: 15, activity: 10 } },
+  rules: { perApproved: 10, perRejected: -5, perReturn: -20, perUnfixed: -5, unfixedDays: 14, perLate: -3, lateDays: 7, perRoll: 5, perActiveMonth: 10, tiers: { silver: 100, gold: 500, platinum: 1000, diamond: 2000 }, weights: { volume: 30, satisfaction: 25, quality: 20, registration: 15, activity: 10 } },
   options: { countries: ["IR", "AE"], cities: [{ country: "IR", city: "Tehran" }, { country: "AE", city: "Dubai" }], models: [{ code: "1001", brand: "Solarzed Test" }],
     installers: [{ phone: "+989120000001", name: "نصاب آزمایشی یک" }, { phone: "+989120000002", name: "نصاب آزمایشی دو" }],
     distributors: [{ phone: "+989120000003", name: "نماینده آزمایشی" }], batches: ["B1"], makes: ["Toyota"], vehicles: [{ make: "Toyota", model: "Camry" }] },

@@ -71,7 +71,7 @@ public class StatsController(AppDbContext db) : ControllerBase
         var rollById = rolls.ToDictionary(r => r.Id);
         var rollModel = rolls.ToDictionary(r => r.Id, r => r.ModelCode);
         var allWarranties = await db.WarrantyRegistrations.AsNoTracking()
-            .Select(w => new { w.Code, w.RollId, w.Type, w.Status, w.Installed, w.CreatedAt, w.Make, w.Model, w.Phone, w.UsedLengthM, w.Country, w.InstallerPhone, w.Installer, w.Vin, w.Rating })
+            .Select(w => new { w.Code, w.RollId, w.Type, w.Status, w.Installed, w.CreatedAt, w.Make, w.Model, w.Phone, w.UsedLengthM, w.Country, w.InstallerPhone, w.Installer, w.Vin, w.Rating, w.ReviewedAt })
             .ToListAsync(ct);
         var partners = await db.PortalUsers.AsNoTracking().Where(u => u.Phone != null)
             .Select(u => new { u.Id, Phone = u.Phone!, u.Partner, u.Active, u.ShopName, u.FirstName, u.LastName, u.City, u.Country, u.PartnerReviewedAt, u.Address, u.CreatedAt, u.Latitude, u.Longitude })
@@ -238,7 +238,8 @@ public class StatsController(AppDbContext db) : ControllerBase
             var returns = mine.Count(c => c.Decision == ClaimDecision.Accepted && c.Cause == ClaimCause.Installation);
             var stars = g.Where(w => w.Status == WarrantyStatus.Active && w.Rating != null).Select(w => w.Rating!.Value).ToList();
             var score = InstallerScoring.Score(approved, rejected, returns, rollsHeld.GetValueOrDefault(phone),
-                g.Where(w => w.Status == WarrantyStatus.Active).Select(w => Month(w.Installed)).Distinct().Count(), stars.Sum(InstallerScoring.RatingPoints));
+                g.Where(w => w.Status == WarrantyStatus.Active).Select(w => Month(w.Installed)).Distinct().Count(), stars.Sum(InstallerScoring.RatingPoints),
+                g.Count(w => InstallerScoring.IsUnfixed(w.Status, w.ReviewedAt)), g.Count(w => InstallerScoring.IsLate(w.Installed, w.CreatedAt)));
             var (performance, parts) = InstallerScoring.Performance(approved, maxApproved, g.Count, rejected, returns,
                 g.Select(w => Month(w.Installed)).Where(recentMonths.Contains).Distinct().Count(), recentMonths.Count,
                 stars.Count == 0 ? null : stars.Average());

@@ -357,7 +357,7 @@ public class PortalController(PortalService portal, BoxTransferService transfers
         var me = await Me();
         if (me.Phone is not { } phone || me.Partner != PartnerStatus.Approved) return Ok(new { items = Array.Empty<object>(), score = (object?)null });
         var installs = await db.WarrantyRegistrations.AsNoTracking().Where(w => w.InstallerPhone == phone)
-            .Select(w => new { w.Code, w.Status, w.Make, w.Model, w.Plate, w.Installed, w.Rating }).ToListAsync(ct);
+            .Select(w => new { w.Code, w.Status, w.Make, w.Model, w.Plate, w.Installed, w.Rating, w.CreatedAt, w.ReviewedAt }).ToListAsync(ct);
         var codes = installs.Select(w => w.Code).ToList();
         var claims = await db.WarrantyClaims.AsNoTracking().Where(c => codes.Contains(c.WarrantyCode)).OrderByDescending(c => c.CreatedAt).ToListAsync(ct);
         var byCode = installs.ToDictionary(w => w.Code);
@@ -369,7 +369,9 @@ public class PortalController(PortalService portal, BoxTransferService transfers
         var activeMonths = installs.Where(w => w.Status == WarrantyStatus.Active).Select(w => (w.Installed.Year, w.Installed.Month)).Distinct().Count();
         var stars = installs.Where(w => w.Status == WarrantyStatus.Active && w.Rating != null).Select(w => w.Rating!.Value).ToList();
         var ratingPoints = stars.Sum(InstallerScoring.RatingPoints);
-        var score = InstallerScoring.Score(approved, rejected, returns, rolls, activeMonths, ratingPoints);
+        var unfixed = installs.Count(w => InstallerScoring.IsUnfixed(w.Status, w.ReviewedAt));
+        var late = installs.Count(w => InstallerScoring.IsLate(w.Installed, w.CreatedAt));
+        var score = InstallerScoring.Score(approved, rejected, returns, rolls, activeMonths, ratingPoints, unfixed, late);
         return Ok(new
         {
             items = claims.Select(c =>
@@ -384,7 +386,7 @@ public class PortalController(PortalService portal, BoxTransferService transfers
                     penalty = InstallerScoring.IsReturn(c) ? InstallerScoring.PerReturn : 0,
                 };
             }),
-            score = new { approved, rejected, returns, open = claims.Count(c => c.Stage != ClaimStage.Closed && c.Decision == ClaimDecision.None), points = score,
+            score = new { approved, rejected, returns, unfixed, late, open = claims.Count(c => c.Stage != ClaimStage.Closed && c.Decision == ClaimDecision.None), points = score,
                 rolls, activeMonths, ratings = stars.Count, averageRating = stars.Count == 0 ? (double?)null : Math.Round(stars.Average(), 1), ratingPoints,
                 tier = InstallerScoring.Tier(score), rules = InstallerScoring.Rules },
         });
