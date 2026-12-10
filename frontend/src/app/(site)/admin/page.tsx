@@ -934,7 +934,7 @@ function RollsPanel() {
               <input type="number" required min="1" max="10000" step="0.1" placeholder="مثلاً 30" value={form.lengthM} dir="ltr"
                 onChange={e => setForm(p => ({ ...p, lengthM: e.target.value }))} />
             </label>
-            <label>تعداد مجاز نصب (حداکثر خودرو برای هر رول)
+            <label>تعداد مجاز نصب
               <input type="number" required min="1" max="1000" step="1" inputMode="numeric" placeholder="مثلاً 8" value={form.maxInstalls} dir="ltr"
                 onChange={e => setForm(p => ({ ...p, maxInstalls: e.target.value }))} />
             </label>
