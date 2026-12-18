@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Solarzed.Api.Application;
 using Solarzed.Api.Controllers;
 using Solarzed.Api.Domain;
 using Solarzed.Api.Infrastructure;
@@ -233,7 +234,11 @@ public class ManagementTests
         await db.SaveChangesAsync();
 
         Assert.IsType<BadRequestObjectResult>(await admin.ReceiveRolls(new("TEST", "tint", "B", "ABC", "approved", 1, MaxInstalls: 5, WarehouseId: 999)));
-        Assert.IsType<OkObjectResult>(await admin.ReceiveRolls(new("TEST", "tint", "B", "ABC", "approved", 1, MaxInstalls: 5, RollNos: ["CPT2001"], WarehouseId: main.Id)));
+        // Every detail is required: no Serial Number is made without a ROLL NO, dimensions and a warehouse.
+        Assert.IsType<BadRequestObjectResult>(await admin.ReceiveRolls(new("TEST", "tint", "B", "ABC", "approved", 1, WidthCm: 152, LengthM: 30, MaxInstalls: 5, WarehouseId: main.Id)));
+        Assert.IsType<BadRequestObjectResult>(await admin.ReceiveRolls(new("TEST", "tint", "B", "ABC", "approved", 1, MaxInstalls: 5, RollNos: ["CPT2001"], WarehouseId: main.Id)));
+        Assert.IsType<BadRequestObjectResult>(await admin.ReceiveRolls(new("TEST", "tint", "B", "ABC", "approved", 1, WidthCm: 152, LengthM: 30, MaxInstalls: 5, RollNos: ["CPT2001"])));
+        Assert.IsType<OkObjectResult>(await admin.ReceiveRolls(new("TEST", "tint", "B", "ABC", "approved", 1, WidthCm: 152, LengthM: 30, MaxInstalls: 5, RollNos: ["CPT2001"], WarehouseId: main.Id)));
         var roll = await db.Rolls.SingleAsync();
         Assert.Equal(main.Id, roll.WarehouseId);
 
@@ -244,6 +249,16 @@ public class ManagementTests
         Assert.IsType<BadRequestObjectResult>(await admin.UpdateRoll(roll.Id, new(null, null, null, Location: "garage")));
         Assert.IsType<OkObjectResult>(await admin.UpdateRoll(roll.Id, new(null, null, null, Location: $"warehouse:{main.Id}")));
         Assert.Null(roll.HolderUserId);
+
+        // Back in the warehouse it counts as stock there, card or no card.
+        Assert.Equal(1, await RollService.InWarehouse(db).CountAsync(r => r.WarehouseId == main.Id));
+        // The film model can change to another model of the same type while no warranty was registered from the roll.
+        db.Products.Add(new Product { Code = "OTHER", Name = "Film", Type = WarrantyType.Tint });
+        db.Products.Add(new Product { Code = "PPF1", Name = "Film", Type = WarrantyType.Ppf });
+        await db.SaveChangesAsync();
+        Assert.IsType<BadRequestObjectResult>(await admin.UpdateRoll(roll.Id, new(null, null, null, ModelCode: "PPF1")));
+        Assert.IsType<OkObjectResult>(await admin.UpdateRoll(roll.Id, new(null, null, null, ModelCode: "other")));
+        Assert.Equal("OTHER", roll.ModelCode);
 
         // A warehouse with rolls cannot be deleted; archive it instead.
         Assert.IsType<ConflictObjectResult>(await api.DeleteWarehouse(main.Id));
@@ -303,9 +318,10 @@ public class ManagementTests
     {
         using var db = Database(); var admin = new AdminController(db, new ConfigurationBuilder().Build());
         Assert.IsType<BadRequestObjectResult>(await admin.ReceiveRolls(new("TEST", "tint", "B", "ABC", "approved", 1, MaxInstalls: 5)));   // model not defined yet
-        db.Products.Add(new Product { Code = "TEST", Name = "Film", Type = WarrantyType.Tint }); await db.SaveChangesAsync();
+        db.Products.Add(new Product { Code = "TEST", Name = "Film", Type = WarrantyType.Tint });
+        var wh = new Warehouse { Name = "Main" }; db.Warehouses.Add(wh); await db.SaveChangesAsync();
         Assert.IsType<BadRequestObjectResult>(await admin.ReceiveRolls(new("TEST", "ppf", "B", "ABC", "approved", 1, MaxInstalls: 5)));    // wrong group
-        Assert.IsType<OkObjectResult>(await admin.ReceiveRolls(new("TEST", "tint", "B", "ABC", "approved", 1, MaxInstalls: 5, RollNos: ["cpt1001", " CPT1002 "])));
+        Assert.IsType<OkObjectResult>(await admin.ReceiveRolls(new("TEST", "tint", "B", "ABC", "approved", 1, WidthCm: 152, LengthM: 30, MaxInstalls: 5, RollNos: ["cpt1001", " CPT1002 "], WarehouseId: wh.Id)));
         var rolls = await db.Rolls.OrderBy(r => r.RollNo).ToListAsync();
         Assert.Equal(["CPT1001", "CPT1002"], rolls.Select(r => r.RollNo));
         Assert.All(rolls, r => Assert.StartsWith($"SZ-{r.RollNo}-", r.Id));   // the carton Roll No leads the roll ID

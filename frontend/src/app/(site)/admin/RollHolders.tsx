@@ -7,6 +7,7 @@ import { holderName } from "./BoxTransfers";
 import { backdropProps } from "@/components/backdrop";
 import s from "./admin.module.css";
 import { formatPhone } from "@/lib/countries";
+import { WarehouseRollsDialog } from "./WarehouseRollsDialog";
 
 const date = (value: string | null) => value ? new Date(value).toLocaleString(FA_DATE, IRAN_TZ) : "—";
 const n = (value: number) => value.toLocaleString("fa-IR");
@@ -23,10 +24,14 @@ type Who = { phone: string | null; name: string | null; label: string };
 export default function RollHolders() {
   const [f, setF] = useState(EMPTY);
   const [warehouse, setWarehouse] = useState<number | null>(null);
+  // Every warehouse with the rolls in stock there (all rolls, whether or not a card was issued).
+  const [warehouses, setWarehouses] = useState<{ id: number; name: string; rolls: number }[]>([]);
+  const [openWarehouse, setOpenWarehouse] = useState<{ id: number; name: string } | null>(null);
   const [who, setWho] = useState<Who | null>(null);
   const load = useCallback(async (query: string) => {
     const r = await holderPage(query);
     setWarehouse(r.warehouse);
+    setWarehouses(r.warehouses ?? []);
     return r;
   }, []);
   const list = usePaged<HolderRow>(load, f, { pageSize: 20, sort: "boxes", dir: "desc" });
@@ -42,9 +47,20 @@ export default function RollHolders() {
       </FilterBar>
       {list.error && <p role="alert" className={s.errorText}>{list.error}</p>}
       {warehouse !== null && (
-        <div className={s.card} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-          <span>{fa("Central warehouse")}: <b>{n(warehouse)}</b> رول فعال‌نشده</span>
-          <button type="button" className={s.ghost} onClick={() => setWho({ phone: null, name: null, label: fa("Central warehouse") })}>رول‌ها و انتقال‌ها</button>
+        <div className={s.card}>
+          <h3 style={{ margin: "0 0 8px" }}>انبارها: <b>{n(warehouse)}</b> رول موجود</h3>
+          <table className={s.table}>
+            <thead><tr><th>انبار</th><th>رول موجود</th><th></th></tr></thead>
+            <tbody>{warehouses.map(w => <tr key={w.id}>
+              <td>{w.name}</td><td>{n(w.rolls)}</td>
+              <td><div className={s.rowActions}>
+                <button type="button" className={s.ghost} onClick={() => setOpenWarehouse(w)}>رول‌ها و ROLL NO</button>
+              </div></td>
+            </tr>)}</tbody>
+          </table>
+          <div className={s.filters} style={{ marginTop: 8 }}>
+            <button type="button" className={s.ghost} onClick={() => setWho({ phone: null, name: null, label: fa("Central warehouse") })}>انتقال‌های کارتن از / به انبار</button>
+          </div>
         </div>
       )}
       <div className={s.card}>
@@ -66,6 +82,7 @@ export default function RollHolders() {
         <Pager page={list.page} pageSize={list.pageSize} total={list.total} loading={list.loading} onPage={list.setPage} />
       </div>
       {who && <HolderDialog who={who} onClose={() => setWho(null)} />}
+      {openWarehouse && <WarehouseRollsDialog warehouse={openWarehouse} onClose={() => setOpenWarehouse(null)} />}
     </section>
   );
 }

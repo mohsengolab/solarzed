@@ -1,10 +1,12 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { productGroups, type ProductGroup } from "@/lib/api";
 import { adminSession, adminUsers, adminCreateUser, adminUpdateUser, adminResetPassword, managementFetch, fa, FA_DATE, IRAN_TZ, qs, type AdminUserRow, type AdminRole, type Paged } from "@/lib/api";
 import s from "./admin.module.css";
 import { usePaged, SortTh, Pager, FilterBar, countActive, downloadExcel, errorText as message } from "./AdminKit";
 import { useCan } from "./RolesPanel";
+import { CustomerWarrantyDialog } from "./CustomerWarrantyDialog";
 import { formatPhone } from "@/lib/countries";
 
 type WarrantyMode = "tracked" | "serial";
@@ -12,8 +14,8 @@ const MODE: Record<WarrantyMode, string> = { tracked: "گارانتی با رد�
 const num = (v: number) => v.toLocaleString("fa-IR");
 const term = (months: number) => months % 12 === 0 ? `${num(months / 12)} سال` : `${num(months)} ماه`;
 type Product = { code: string; name: string; type: string; series: string; description: string; archived: boolean; updatedAt?: string;
-  thicknessMil?: number | null; vlt?: number | null; irr?: number | null; uv?: number | null; tser?: number | null; warrantyMonths?: number | null; warrantyMode: WarrantyMode };
-const empty: Product = { code: "", name: "", type: "tint", series: "", description: "", archived: false,
+  thicknessMil?: number | null; vlt?: number | null; irr?: number | null; uv?: number | null; tser?: number | null; warrantyMonths?: number | null; warrantyMode: WarrantyMode; groupId?: number | null };
+const empty: Product = { code: "", name: "", type: "tint", groupId: null, series: "", description: "", archived: false,
   thicknessMil: null, vlt: null, irr: null, uv: null, tser: null, warrantyMonths: null, warrantyMode: "tracked" };
 const P_EMPTY = { q: "", type: "", series: "", availability: "" };
 
@@ -28,6 +30,10 @@ export function ProductsPanel() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [seriesList, setSeriesList] = useState<string[]>([]);
+  // Product groups («گروه‌های محصول»): a model is filed under a group, whose type it takes.
+  const [groups, setGroups] = useState<ProductGroup[]>([]);
+  useEffect(() => { productGroups().then(r => setGroups(r.items)).catch(() => {}); }, []);
+  const groupName = (id?: number | null) => groups.find(g => g.id === id)?.name;
   const load = useCallback(async (query: string) => {
     const r = await managementFetch<Paged<Product> & { series: string[]; rolls: Record<string, { active: number; inactive: number }> }>(`products${query}`);
     setSeriesList(r.series);
@@ -61,7 +67,10 @@ export function ProductsPanel() {
       <div className={s.row2}>
         <label>مدل<input required maxLength={24} pattern="[A-Za-z0-9\-]+" title="حروف انگلیسی، عدد و خط تیره" disabled={editing} value={form.code} placeholder="مثلاً PC15 یا 1015" onChange={e => setForm({ ...form, code: e.target.value.replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\s+/g, "-").replace(/[^A-Za-z0-9-]+/g, "").toUpperCase() })} dir="ltr" /></label>
         <label>برند<input required maxLength={120} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
-        <label>نوع محصول<select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}><option value="tint">فیلم شیشه</option><option value="ppf">فیلم محافظ رنگ (شامل Color PPF)</option></select></label>
+        <label>گروه محصول<select required value={form.groupId ?? ""} onChange={e => { const g = groups.find(x => x.id === Number(e.target.value)); setForm({ ...form, groupId: g?.id ?? null, type: g?.type ?? form.type }); }}>
+          <option value="">{groups.length ? "گروه را انتخاب کنید" : "ابتدا در «گروه‌های محصول» گروه تعریف کنید"}</option>
+          {groups.filter(g => !g.archived || g.id === form.groupId).map(g => <option key={g.id} value={g.id}>{g.name} ({g.type === "ppf" ? "PPF" : "فیلم شیشه"})</option>)}
+        </select></label>
         <label>سری<input maxLength={80} list="series-options" value={form.series} onChange={e => setForm({ ...form, series: e.target.value })} /></label>
       </div>
       <datalist id="series-options">{seriesList.map(x => <option key={x} value={x} />)}</datalist>
@@ -89,9 +98,9 @@ export function ProductsPanel() {
     </FilterBar>
     {list.error && <p role="alert" className={s.errorText}>{list.error}</p>}
     <div className={s.card}><table className={`${s.table} ${list.loading ? s.tableBusy : ""}`}><thead><tr>
-      <SortTh column="code" label="مدل" {...sortProps} /><SortTh column="name" label="برند" {...sortProps} /><SortTh column="type" label="نوع" {...sortProps} />
+      <SortTh column="code" label="مدل" {...sortProps} /><SortTh column="name" label="برند" {...sortProps} /><SortTh column="type" label="گروه / نوع" {...sortProps} />
       <SortTh column="series" label="سری" {...sortProps} /><th>VLT%</th><th>IRR%</th><th>TSER%</th><th>گارانتی</th><th>نوع گارانتی</th><th>رول‌های موجود</th><th>وضعیت</th><SortTh column="updatedAt" label="به‌روزرسانی" {...sortProps} />{canEdit && <th>عملیات</th>}</tr></thead><tbody>
-      {list.items.map(p => <tr key={p.code}><td><code dir="ltr">{p.code}</code></td><td>{p.name}</td><td>{p.type}</td><td>{p.series}</td>
+      {list.items.map(p => <tr key={p.code}><td><code dir="ltr">{p.code}</code></td><td>{p.name}</td><td>{groupName(p.groupId) ?? (p.type === "ppf" ? "PPF" : "فیلم شیشه")}</td><td>{p.series}</td>
         <td dir="ltr">{p.vlt != null ? p.vlt : "—"}</td><td dir="ltr">{p.irr != null ? p.irr : "—"}</td>
         <td dir="ltr">{p.tser != null ? p.tser : "—"}</td><td>{p.warrantyMonths != null ? term(p.warrantyMonths) : "—"}</td><td>{MODE[p.warrantyMode]}</td>
         <td><b>{num((rolls[p.code]?.active ?? 0) + (rolls[p.code]?.inactive ?? 0))}</b><small style={{ display: "block", opacity: .7 }}>{num(rolls[p.code]?.active ?? 0)} فعال · {num(rolls[p.code]?.inactive ?? 0)} غیرفعال</small></td>
@@ -127,6 +136,8 @@ export function CustomersPanel() {
   const set = (k: keyof typeof C_EMPTY) => (e: { target: { value: string } }) => setF(p => ({ ...p, [k]: e.target.value }));
   const [exporting, setExporting] = useState(false);
   const [exportMsg, setExportMsg] = useState("");
+  // The warranty opened in full (inquiry details, installer details and photos).
+  const [openCode, setOpenCode] = useState<string | null>(null);
 
   // Every customer matching the filters (200 per request, up to 5,000 customers), one row per warranty.
   async function exportExcel() {
@@ -170,10 +181,11 @@ export function CustomersPanel() {
       {phones.map(phone => {
         const records = list.items.filter(r => r.phone === phone);
         if (!records.length) return null;
-        return <article className={s.card} key={phone}><h2>{records[0].owner} · <span dir="ltr">{formatPhone(phone)}</span></h2><table className={s.table}><thead><tr><th>گارانتی</th><th>خودرو</th><th>VIN</th><th>پلاک</th><th>نوع</th><th>نصب</th><th>وضعیت</th><th>پایان فیلم</th></tr></thead><tbody>{records.map(r => <tr key={r.code}><td><code dir="ltr">{r.code}</code></td><td>{r.make} {r.model}</td><td dir="ltr">{r.vin}</td><td dir="ltr">{r.plate}</td><td>{C_TYPE[r.type] ?? r.type}</td><td>{r.installed}</td><td><span className={s.badge} data-tone={r.status}>{fa(r.status)}</span></td><td>{r.filmEnds ?? "—"}</td></tr>)}</tbody></table></article>;
+        return <article className={s.card} key={phone}><h2>{records[0].owner} · <span dir="ltr">{formatPhone(phone)}</span></h2><table className={s.table}><thead><tr><th>گارانتی</th><th>خودرو</th><th>VIN</th><th>پلاک</th><th>نوع</th><th>نصب</th><th>وضعیت</th><th>پایان گارانتی</th></tr></thead><tbody>{records.map(r => <tr key={r.code}><td><button type="button" className={s.ghost} title="همه اطلاعات و عکس‌های گارانتی" onClick={() => setOpenCode(r.code)}><code dir="ltr">{r.code}</code></button></td><td>{r.make} {r.model}</td><td dir="ltr">{r.vin}</td><td dir="ltr">{r.plate}</td><td>{C_TYPE[r.type] ?? r.type}</td><td>{r.installed}</td><td><span className={s.badge} data-tone={r.status}>{fa(r.status)}</span></td><td>{r.filmEnds ?? "—"}</td></tr>)}</tbody></table></article>;
       })}
     </div>
     {!list.loading && phones.length === 0 && <p className={s.empty}>مشتری‌ای با این فیلترها یافت نشد.</p>}
+    {openCode && <CustomerWarrantyDialog code={openCode} onClose={() => setOpenCode(null)} />}
     <div className={s.card}><Pager page={list.page} pageSize={list.pageSize} total={list.total} loading={list.loading} onPage={list.setPage} /></div>
   </section>;
 }

@@ -923,5 +923,18 @@ const fa: Record<string, string> = {
   "Sent back and not fixed": "برگشتی اصلاح\u200cنشده",
   "Sent back and not fixed with new photos within {d} days: another {n} points": "برگشتی که ظرف {d} روز با عکس جدید اصلاح نشود: {n} امتیاز دیگر",
   "Late registration: registered more than {d} days after the installation date: {n} points": "ثبت دیرهنگام: ثبت بیش از {d} روز بعد از تاریخ نصب: {n} امتیاز",
+  // Profile and shop photos
+  "Profile picture": "عکس پروفایل",
+  "Shop photo": "عکس مغازه",
+  "Shop photos (optional, up to 2)": "عکس مغازه (اختیاری، حداکثر ۲ عدد)",
+  "Add photo": "افزودن عکس",
+  "Change": "تغییر",
+  "Remove": "حذف",
+  "Remove this photo?": "این عکس حذف شود؟",
+  "Something went wrong. Try again.": "مشکلی پیش آمد. دوباره تلاش کنید.",
+  "Shown to the team when they review your account.": "هنگام بررسی حساب شما به تیم سولارزد نمایش داده می‌شود.",
+  "You can add at most 2 shop photos. Remove one first.": "حداکثر ۲ عکس مغازه می‌توانید اضافه کنید. ابتدا یکی را حذف کنید.",
+  "Choose one photo.": "یک عکس انتخاب کنید.",
+  "Photo not found.": "عکس پیدا نشد.",
 };
 export default fa;

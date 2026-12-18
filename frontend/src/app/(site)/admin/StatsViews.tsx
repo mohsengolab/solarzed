@@ -22,7 +22,7 @@ const KPI_CARDS: { key: Metric; label: string; tab: Tab; note: string; percent?:
   { key: "avgRollsPerInstaller", label: "میانگین رول هر نصاب", tab: "installers", note: "رول یکتای استفاده‌شده برای هر نصاب" },
 ];
 function alertText(a: StatsData["alerts"][number]) {
-  if (a.kind === "installerComplaints") return "نرخ شکایت " + a.subject + ": " + n(a.value) + "٪؛ عملکرد و ادعاها بررسی شود.";
+  if (a.kind === "installerComplaints") return "نرخ شکایت " + a.subject + ": " + n(a.value) + "٪؛ عملکرد و درخواست‌های خدمات بررسی شود.";
   if (a.kind === "pendingReview") return n(a.value) + " نصب بیش از ۳ روز در انتظار بررسی است.";
   if (a.kind === "lowStock") return "موجودی دست‌نخورده " + a.subject + ": " + n(a.value) + " رول.";
   if (a.kind === "installDrop") return "افت نصب در ماه کامل " + monthName(a.subject) + " نسبت به ماه قبل: " + n(a.value) + "٪.";
@@ -67,7 +67,7 @@ export default function StatsViews({ data, tab, widgets, onTab, onMonth, onInsta
     <Card title="اطلاعات مالی و کانال فروش"><p>مبلغ فروش، متوسط قیمت، درآمد ماهانه، پرداخت و کانال فروش مستقیم/آنلاین در سیستم فعلی ثبت نمی‌شوند. این شاخص‌ها پس از اتصال اطلاعات سفارش و فروش قابل محاسبه خواهند بود.</p></Card>
   </>;
   if (tab === "installation") return <>
-    {tiles([["installations", "نصب خودرو"], ["activeWarranties", "تأییدشده"], ["pendingWarranties", "در انتظار بررسی"], ["rejectedWarranties", "رد شده توسط کانتر"], ["rollsUsed", "رول یکتای استفاده‌شده"], ["metersUsed", "متراژ مصرفی"], ["avgMetersPerVehicle", "میانگین متر هر خودرو"], ["avgInstallsPerInstaller", "میانگین نصب هر نصاب"], ["openClaims", "ادعاهای باز مرتبط"], ["returns", "مرجوعی با علت نصب"]])}
+    {tiles([["installations", "نصب خودرو"], ["activeWarranties", "تأییدشده"], ["pendingWarranties", "در انتظار بررسی"], ["rejectedWarranties", "رد شده توسط کانتر"], ["rollsUsed", "رول یکتای استفاده‌شده"], ["metersUsed", "متراژ مصرفی"], ["avgMetersPerVehicle", "میانگین متر هر خودرو"], ["avgInstallsPerInstaller", "میانگین نصب هر نصاب"], ["openClaims", "درخواست‌های خدمات باز مرتبط"], ["returns", "مرجوعی با علت نصب"]])}
     <p className={c.note}>«رول استفاده‌شده» به معنی اتمام کامل رول نیست. میانگین متراژ فقط از نصب‌های دارای متراژ مثبت محاسبه می‌شود. رد گارانتی، معادل لغو نصب نیست.</p>
     <Monthly data={data} onMonth={onMonth} installationsOnly />
     <div className={c.twoColumns}><Card title="نصب بر اساس مدل محصول"><Bars rows={data.byModel.filter(x => x.installations > 0).map(x => ({ label: x.model + " · " + (x.brand || ""), value: x.installations, sub: n(x.rolls) + " رول · " + n(x.meters) + " متر", onClick: () => onFilter("model", x.model) }))} unit="نصب" /></Card>

@@ -1,3 +1,4 @@
+import { LANGS } from "@/lib/i18n";
 import type { Metadata } from "next";
 import HomeContent from "./_shared/HomeContent";
 import { LANDING } from "./_shared/landingCopy";
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
   description,
   alternates: {
     canonical: "https://solarzed.com",
-    languages: { en: "https://solarzed.com", fa: "https://solarzed.com/fa", ar: "https://solarzed.com/ar", "x-default": "https://solarzed.com" },
+    languages: Object.fromEntries([...LANGS.map(l => [l, l === "en" ? "https://solarzed.com" : `https://solarzed.com/${l}`]), ["x-default", "https://solarzed.com"]]),
   },
   openGraph: {
     url: "https://solarzed.com",

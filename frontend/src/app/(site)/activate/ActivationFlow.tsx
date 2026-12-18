@@ -6,7 +6,7 @@ import { inspectBox, completeActivation, installerActivation, ActivationInfo, Po
 import PhotoPicker, { photosComplete } from "@/components/PhotoPicker";
 import PortalSignIn from "@/components/PortalSignIn";
 import ScanButton from "@/components/ScanButton";
-import { warrantyTerm, makeT, type T } from "@/lib/i18n";
+import { warrantyTerm, makeT, dirOf, type T } from "@/lib/i18n";
 import { useLang, useT } from "@/lib/i18n/client";
 import CarWindows, { DEFAULT_WINDOWS, PANEL_LABELS, filmLengthProblem } from "./CarWindows";
 import styles from "./activate.module.css";
@@ -170,7 +170,7 @@ export default function ActivationFlow({ user, checked, onUser, initialCode, emb
     </form>}
 
     {info && <>{card}
-      {embedded && <p><button type="button" className={styles.linkButton} onClick={() => reset(false)}>{lang === "en" ? "←" : "→"} {t("Use a different Serial Number")}</button></p>}
+      {embedded && <p><button type="button" className={styles.linkButton} onClick={() => reset(false)}>{dirOf(lang) === "ltr" ? "←" : "→"} {t("Use a different Serial Number")}</button></p>}
       {!info.released && <p role="status" className={styles.error}>{t("This product has not been released for customer activation yet. Please contact your seller. Your warranty card has not been used.")}</p>}
       {checked && !user && <PortalSignIn smsAvailable={info.smsAvailable} onSignedIn={signedIn => { onUser(signedIn); void open(token); }}
         intro={info.activated ? t("Sign in with the mobile used for the first vehicle to see whether this roll has film left.") : t("Sign in with your mobile number. We send you a code by SMS; the warranty is registered to this mobile.")} />}

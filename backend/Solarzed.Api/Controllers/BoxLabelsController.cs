@@ -60,7 +60,8 @@ public class BoxLabelsController(AppDbContext db, BoxLabelService labels, BoxTra
         [FromQuery] string? sort = null, [FromQuery] string? dir = null)
     {
         var (result, warehouse) = await transfers.SearchHolders(q, new PageQuery(page, pageSize, sort, dir));
-        return Ok(new { items = result.Items, total = result.Total, page = result.Page, pageSize = result.PageSize, warehouse });
+        return Ok(new { items = result.Items, total = result.Total, page = result.Page, pageSize = result.PageSize, warehouse,
+            warehouses = await transfers.WarehouseStocks() });
     }
 
     [HttpGet("holders/detail"), Perm("labels.view", "labels.transfer", "rolls.transfer")]

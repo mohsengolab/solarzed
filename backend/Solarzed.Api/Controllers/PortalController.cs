@@ -415,6 +415,72 @@ public class PortalController(PortalService portal, BoxTransferService transfers
         Response.Headers.CacheControl = "private, max-age=600";
         return File(photo.Data, photo.ContentType);
     }
+
+    // ── Profile pictures: one profile picture and up to two photos of the shop / workshop ──
+
+    const long ProfilePhotoLimit = PhotoRules.MaxBytes + 65536;
+
+    [HttpGet("profile/photos")]
+    public async Task<IActionResult> ProfilePhotos(CancellationToken ct)
+    {
+        var me = await Me();
+        var items = await db.ProfilePhotos.AsNoTracking().Where(p => p.UserId == me.Id).OrderBy(p => p.Id)
+            .Select(p => new { p.Id, p.Kind, p.CreatedAt }).ToListAsync(ct);
+        return Ok(new { items });
+    }
+
+    /// <summary>Multipart form with "kind" (avatar or shop) and one image file. A new profile picture replaces the old one.</summary>
+    [HttpPost("profile/photos"), RequestSizeLimit(ProfilePhotoLimit), RequestFormLimits(MultipartBodyLengthLimit = ProfilePhotoLimit)]
+    public async Task<IActionResult> AddProfilePhoto(CancellationToken ct)
+    {
+        var me = await Me();
+        if (!Request.HasFormContentType) return BadRequest(new { error = "Send the form with the photos." });
+        try
+        {
+            var form = await Request.ReadFormAsync(ct);
+            var kind = form["kind"].ToString().Trim().ToLowerInvariant();
+            if (!ProfilePhoto.Kinds.Contains(kind)) return BadRequest(new { error = "Unknown photo type." });
+            if (form.Files.Count != 1) return BadRequest(new { error = "Choose one photo." });
+            var file = form.Files[0];
+            if (file.Length == 0 || file.Length > PhotoRules.MaxBytes) return BadRequest(new { error = "Each photo must be smaller than 4 MB." });
+            using var buffer = new MemoryStream();
+            await file.CopyToAsync(buffer, ct);
+            var data = buffer.ToArray();
+            var type = PhotoRules.Sniff(data);
+            if (type == null) return BadRequest(new { error = "Photos must be JPEG, PNG or WebP images." });
+
+            var existing = await db.ProfilePhotos.Where(p => p.UserId == me.Id && p.Kind == kind).ToListAsync(ct);
+            if (kind == "avatar") db.ProfilePhotos.RemoveRange(existing);
+            else if (existing.Count >= ProfilePhoto.MaxShopPhotos)
+                return BadRequest(new { error = "You can add at most 2 shop photos. Remove one first." });
+            var photo = new ProfilePhoto { UserId = me.Id, Kind = kind, ContentType = type, Data = data, SizeBytes = data.Length };
+            db.ProfilePhotos.Add(photo);
+            await db.SaveChangesAsync(ct);
+            return Ok(new { photo.Id, photo.Kind, photo.CreatedAt });
+        }
+        catch (InvalidDataException) { return BadRequest(new { error = "The photos are too large." }); }
+    }
+
+    [HttpDelete("profile/photos/{id:long}")]
+    public async Task<IActionResult> DeleteProfilePhoto(long id, CancellationToken ct)
+    {
+        var me = await Me();
+        var photo = await db.ProfilePhotos.FirstOrDefaultAsync(p => p.Id == id && p.UserId == me.Id, ct);
+        if (photo == null) return NotFound(new { error = "Photo not found." });
+        db.ProfilePhotos.Remove(photo);
+        await db.SaveChangesAsync(ct);
+        return Ok(new { ok = true });
+    }
+
+    [HttpGet("profile/photos/{id:long}")]
+    public async Task<IActionResult> ProfilePhotoFile(long id, CancellationToken ct)
+    {
+        var me = await Me();
+        var photo = await db.ProfilePhotos.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id && p.UserId == me.Id, ct);
+        if (photo == null) return NotFound();
+        Response.Headers.CacheControl = "private, max-age=600";
+        return File(photo.Data, photo.ContentType);
+    }
 }
 
 public record PortalRatingRequest(int Stars);

@@ -68,7 +68,7 @@ html[data-theme="light"] img[src$="solarzed-original.png"] {
 /* Codes, VINs and phone numbers are typed left to right, but a Persian or Arabic placeholder reads right to left. */
 [dir="rtl"] input[dir="ltr"]:placeholder-shown { direction: rtl; }
 /* Keep connected Persian/Arabic letters together, while preserving code and OTP spacing. */
-body:has(.sz-lang):is(:lang(fa), :lang(ar)) :is(h1, h2, h3, p, label, a, button, th, dt, small, span) {
+body:has(.sz-lang):is(:lang(fa), :lang(ar), :lang(he), :lang(hi), :lang(th)) :is(h1, h2, h3, p, label, a, button, th, dt, small, span) {
   letter-spacing: normal;
 }
 

@@ -85,7 +85,7 @@ export default function StatsMap({ installers, cities, onSelect, onCity }: {
   return <>
     <div className={c.mapBar}>
       <label className={c.field}>رنگ‌بندی نقشه<select value={mode} onChange={e => setMode(e.target.value as Mode)}>{MODES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>
-      {mode !== "points" && <p className={c.legend}>
+      {mode !== "points" && <p className={c.mapLegend}>
         {mode === "growth" ? <><span style={{ background: TEAL }} />رشد<span style={{ background: AMBER }} />افت<span style={{ background: NONE }} />بدون دوره قبل</>
           : <><span style={{ background: TEAL, opacity: .3 }} />کم<span style={{ background: TEAL }} />زیاد (بیشینه {fa(max)})</>}
         {" · "}{fa(mapped.length)} شهر از {fa(cities.filter(x => x.city !== "—").length)} روی نقشه

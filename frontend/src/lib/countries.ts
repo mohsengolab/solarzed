@@ -9,7 +9,8 @@ import type { Lang } from "@/lib/i18n";
  */
 export type Country = { code: CountryCode; dial: string; names: Record<Lang, string> };
 
-const NAME_LOCALES: Record<Lang, string> = { en: "en", fa: "fa", ar: "ar" };
+import { LANGS } from "@/lib/i18n";
+const NAME_LOCALES = Object.fromEntries(LANGS.map(l => [l, l === "zh-tw" ? "zh-Hant" : l])) as Record<Lang, string>;
 /** Shown first: where Solarzed sells most. */
 export const SUGGESTED: CountryCode[] = ["IR", "IQ", "AE", "TR", "AF", "SA", "OM", "QA", "KW", "BH", "AM", "AZ"];
 
@@ -21,7 +22,7 @@ export function countries(): Country[] {
   })) as Record<Lang, Intl.DisplayNames | null>;
   cache = getCountries().map(code => ({
     code, dial: getCountryCallingCode(code),
-    names: { en: display.en?.of(code) ?? code, fa: display.fa?.of(code) ?? display.en?.of(code) ?? code, ar: display.ar?.of(code) ?? display.en?.of(code) ?? code },
+    names: Object.fromEntries(LANGS.map(l => [l, display[l]?.of(code) ?? display.en?.of(code) ?? code])) as Record<Lang, string>,
   }));
   return cache;
 }

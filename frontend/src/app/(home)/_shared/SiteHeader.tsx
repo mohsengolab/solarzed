@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CATEGORIES, seriesHref } from "@/lib/catalog";
 import { getCatalog } from "@/lib/liveCatalog";
 import { makeT } from "@/lib/i18n";
+import "@/lib/i18n/tables";
 import { LANDING, landingHref, type LandingLang } from "./landingCopy";
 import mega from "./mega-menu.module.css";
 

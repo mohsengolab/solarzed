@@ -22,6 +22,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<TicketReply> TicketReplies => Set<TicketReply>();
     public DbSet<WarrantyPhoto> WarrantyPhotos => Set<WarrantyPhoto>();
+    public DbSet<ProfilePhoto> ProfilePhotos => Set<ProfilePhoto>();
+    public DbSet<ProductGroup> ProductGroups => Set<ProductGroup>();
     public DbSet<RollTransfer> RollTransfers => Set<RollTransfer>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
 
@@ -63,6 +65,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         mb.Entity<PortalUser>().HasIndex(x => x.Partner);
         mb.Entity<WarrantyPhoto>().HasOne<WarrantyRegistration>().WithMany().HasForeignKey(x => x.WarrantyCode).OnDelete(DeleteBehavior.Cascade);
         mb.Entity<WarrantyPhoto>().HasIndex(x => x.WarrantyCode);
+        mb.Entity<ProfilePhoto>().HasOne<PortalUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        mb.Entity<ProfilePhoto>().HasIndex(x => new { x.UserId, x.Kind });
+        mb.Entity<Product>().HasOne<ProductGroup>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Restrict);
+        mb.Entity<ProductGroup>().HasIndex(x => x.Name).IsUnique();
         mb.Entity<WarrantyRegistration>().HasIndex(w => w.InstallerPhone);
         mb.Entity<WarrantyRegistration>().HasIndex(w => new { w.Status, w.CreatedAt });
         mb.Entity<PortalUser>().HasIndex(x => x.Email).IsUnique().HasFilter("[Email] IS NOT NULL");

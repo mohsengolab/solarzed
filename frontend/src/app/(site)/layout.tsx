@@ -1,3 +1,4 @@
+import { tableOf } from "@/lib/i18n/tables";
 import type { Metadata } from "next";
 import "./globals.css";
 import SiteControls, { ThemeInit } from "@/components/SiteControls";
@@ -60,7 +61,7 @@ export default async function RootLayout({
         />
       </head>
       <body>
-        <LangProvider lang={lang}>
+        <LangProvider lang={lang} table={tableOf(lang)}>
           <SiteControls />
           {children}
         </LangProvider>

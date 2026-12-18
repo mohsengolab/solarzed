@@ -33,27 +33,24 @@ html[data-theme="light"] .sz-corner {
   --szc-line: rgb(11 29 58 / 0.18);
 }
 
+/* Language picker: a globe and the current language's short name; the native list opens over it. */
 .sz-corner .sz-lang {
-  display: flex;
-  flex-direction: row;
-  gap: 2px;
-}
-.sz-corner .sz-lang button {
-  width: 30px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   height: 26px;
-  margin: 0;
-  padding: 0;
-  border: 0;
+  padding: 0 10px;
   border-radius: 999px;
-  background: none;
-  color: var(--szc-fg);
-  font: 700 11px/1 "Plus Jakarta Sans", Vazirmatn, sans-serif;
-  letter-spacing: normal;
   cursor: pointer;
+  font-weight: 700; font-size: 12px; line-height: 1;
 }
-.sz-corner .sz-lang button:lang(fa), .sz-corner .sz-lang button:lang(ar) { font: 700 13px/1 Vazirmatn, sans-serif; }
-.sz-corner .sz-lang button:hover { color: var(--szc-teal); }
-.sz-corner .sz-lang button[aria-pressed="true"] { background: var(--szc-teal); color: #06223a; }
+.sz-corner .sz-lang:hover { color: var(--szc-teal); }
+.sz-corner .sz-lang select {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; cursor: pointer; font-size: 14px;
+}
+.sz-corner .sz-lang select:focus-visible + span { outline: 2px solid var(--szc-teal); outline-offset: 2px; border-radius: 4px; }
 
 .sz-theme-toggle {
   display: inline-flex;

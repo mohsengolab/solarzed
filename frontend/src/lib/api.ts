@@ -473,7 +473,7 @@ export function adminCreateRolls(data: Record<string, unknown>) {
 }
 
 /** Updates a roll's stock fields plus its batch, supplier and physical dimensions. */
-export function adminUpdateRoll(id: string, data: { qc?: string; status?: string; note?: string; batch?: string; supplier?: string; widthCm?: number | null; lengthM?: number | null; maxInstalls?: number | null; rollNo?: string; location?: string; transferInfo?: string; deliveredAt?: string | null }) {
+export function adminUpdateRoll(id: string, data: { modelCode?: string; qc?: string; status?: string; note?: string; batch?: string; supplier?: string; widthCm?: number | null; lengthM?: number | null; maxInstalls?: number | null; rollNo?: string; location?: string; transferInfo?: string; deliveredAt?: string | null }) {
   return apiFetch(`/api/admin/rolls/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify(data) });
 }
 
@@ -555,7 +555,7 @@ export interface HolderSummary { holder: string | null; phone: string | null; bo
 export function boxHolders() { return apiFetch<{ holders: HolderSummary[] }>("/api/admin/box-labels/holders"); }
 /** One row per person holding rolls; phone null = a legacy holder recorded by name only. */
 export interface HolderRow { phone: string | null; name: string | null; firstName: string | null; lastName: string | null; shopName: string | null; boxes: number; lastAt: string | null }
-export function holderPage(query: string) { return apiFetch<Paged<HolderRow> & { warehouse: number }>(`/api/admin/box-labels/holders/page${query}`); }
+export function holderPage(query: string) { return apiFetch<Paged<HolderRow> & { warehouse: number; warehouses: { id: number; name: string; rolls: number }[] }>(`/api/admin/box-labels/holders/page${query}`); }
 export interface HeldRoll { id: string; product: string; type: string; rollId: string | null; heldSince: string | null }
 export interface HolderDetail { phone: string | null; name: string | null; firstName: string | null; lastName: string | null; shopName: string | null; city: string | null; boxes: number; held: HeldRoll[]; transfers: BoxTransfer[] }
 /** Both null = the central warehouse. */
@@ -760,11 +760,30 @@ export interface PartnerRow {
   country: string | null; city: string | null; status: "pending" | "approved" | "suspended"; active: boolean;
   appliedAt: string | null; reviewedAt: string | null; warranties: number; pendingReview: number; rejected: number;
   lastInstall: string | null; cartons: number;
+  /** Membership date, accepted-return count, score rank among listed partners (1 = best) and average installs per month. */
+  joinedAt: string; returns: number; score: number; rank: number; perMonth: number;
+}
+/** One partner in full, for the details dialog in «همکاران». */
+export interface PartnerDetail {
+  id: number; phone: string; email: string | null; contactEmail: string | null; shopName: string | null; name: string | null;
+  firstName: string | null; lastName: string | null; country: string | null; city: string | null; address: string | null; job: string | null;
+  latitude: number | null; longitude: number | null; active: boolean; status: "pending" | "approved" | "suspended";
+  createdAt: string; lastLoginAt: string | null; appliedAt: string | null; reviewedAt: string | null;
+  photos: { id: number; kind: "avatar" | "shop"; createdAt: string }[];
+  rolls: { bought: number; used: number; notInstalled: number; usedRollNos: string[]; notInstalledRolls: { rollNo: string; product: string; heldSince: string | null }[] };
+  warranties: Partial<Record<"pending" | "active" | "rejected", number>>;
+}
+export function adminPartnerDetail(id: number) { return apiFetch<PartnerDetail>(`/api/admin/partners/${id}`); }
+/** A partner's profile / shop photo as an object URL (revoke it when done). */
+export async function adminPartnerPhoto(id: number) {
+  const res = await fetch(`${BASE}/api/admin/partners/photos/${id}`, { credentials: "include" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return URL.createObjectURL(await res.blob());
 }
 export function adminPartners(query: string) {
   return apiFetch<{ partners: PartnerRow[]; counts: Record<string, number> }>(`/api/admin/partners${query}`);
 }
-export function adminAddPartner(data: { phone: string; shopName: string; firstName?: string; lastName?: string; country?: string; city?: string }) {
+export function adminAddPartner(data: { phone: string; shopName: string; firstName?: string; lastName?: string; country?: string; city?: string; address?: string; email?: string }) {
   return apiFetch<{ id: number }>("/api/admin/partners", { method: "POST", body: JSON.stringify(data) });
 }
 export function adminPartnerStatus(id: number, status: "approved" | "suspended" | "none", reason?: string) {
@@ -795,6 +814,24 @@ export function adminWarrantyPhotos(ref: string) {
 /** Installation photos of a warranty the signed-in customer owns or the installer registered. */
 export function portalWarrantyPhotos(ref: string) {
   return apiFetch<{ items: { id: number; kind: PhotoKind; createdAt: string }[] }>(`/api/portal/warranties/${encodeURIComponent(ref)}/photos`);
+}
+/** The signed-in account's profile picture ("avatar", one) and shop photos ("shop", up to two). */
+export type ProfilePhotoItem = { id: number; kind: "avatar" | "shop"; createdAt: string };
+export function portalProfilePhotos() { return apiFetch<{ items: ProfilePhotoItem[] }>("/api/portal/profile/photos"); }
+export async function portalAddProfilePhoto(kind: "avatar" | "shop", file: Blob) {
+  const form = new FormData();
+  form.append("kind", kind);
+  form.append("file", file, "photo.jpg");
+  const res = await fetch(`${BASE}/api/portal/profile/photos`, { method: "POST", body: form, credentials: "include" });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+  return body as ProfilePhotoItem;
+}
+export function portalDeleteProfilePhoto(id: number) { return apiFetch<{ ok: boolean }>(`/api/portal/profile/photos/${id}`, { method: "DELETE" }); }
+export async function portalProfilePhotoUrl(id: number) {
+  const res = await fetch(`${BASE}/api/portal/profile/photos/${id}`, { credentials: "include" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return URL.createObjectURL(await res.blob());
 }
 export async function portalPhoto(id: number) {
   const res = await fetch(`${BASE}/api/portal/photos/${id}`, { credentials: "include" });
@@ -848,3 +885,15 @@ export async function adminReviewPhoto(id: number) {
   return URL.createObjectURL(await res.blob());
 }
 
+// ── Product groups («گروه‌های محصول») and warehouse stock ──
+export interface ProductGroup { id: number; name: string; type: "tint" | "ppf"; description: string; archived: boolean; products: number }
+export function productGroups() { return apiFetch<{ items: ProductGroup[] }>("/api/admin/product-groups"); }
+export function saveProductGroup(data: { name: string; type: string; description?: string; archived?: boolean }, id?: number) {
+  return apiFetch<{ id: number }>(`/api/admin/product-groups${id ? `/${id}` : ""}`, { method: id ? "PUT" : "POST", body: JSON.stringify(data) });
+}
+export function deleteProductGroup(id: number) { return apiFetch<{ ok: boolean }>(`/api/admin/product-groups/${id}`, { method: "DELETE" }); }
+export interface WarehouseRoll { number: number; rollNo: string | null; modelCode: string; type: string; batch: string; widthCm: number | null; lengthM: number | null; receivedAt: string; qc: string; status: string; installs: number; cards: number }
+/** The rolls in stock in one warehouse, with a per-model summary. */
+export function warehouseRolls(id: number) {
+  return apiFetch<{ items: WarehouseRoll[]; models: { model: string; rolls: number; meters: number }[] }>(`/api/admin/warehouses/${id}/rolls`);
+}

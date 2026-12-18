@@ -26,17 +26,17 @@ const REMEDIES: Record<string, string> = {
 const CHANNELS: Record<string, string> = { phone: "تلفن", installer: "مرکز نصب", website: "سایت / لینک گارانتی", email: "ایمیل", inPerson: "حضوری" };
 const LATE: Record<string, string> = { acknowledge: "تأیید دریافت", initialReview: "بررسی اولیه", decision: "تصمیم فنی" };
 
-const ENTITY: Record<string, string> = { warranty: "گارانتی", claim: "ادعا", roll: "رول", product: "محصول", settings: "تنظیمات", user: "کاربر" };
+const ENTITY: Record<string, string> = { warranty: "گارانتی", claim: "درخواست خدمات", roll: "رول", product: "محصول", settings: "تنظیمات", user: "کاربر" };
 const ACTIONS: Record<string, string> = {
   created: "ایجاد", updated: "ویرایش", stageChanged: "تغییر مرحله", reopened: "بازگشایی", decision: "تصمیم گارانتی",
-  claimOpened: "ثبت ادعا", registered: "ثبت فرم عمومی", activated: "فعال‌سازی با QR", received: "دریافت در انبار",
+  claimOpened: "ثبت درخواست خدمات", registered: "ثبت فرم عمومی", activated: "فعال‌سازی با QR", received: "دریافت در انبار",
   archived: "بایگانی", restored: "بازگردانی", passwordReset: "تغییر رمز",
 };
 const FIELDS: Record<string, string> = {
   stage: "مرحله", cause: "علت", decision: "تصمیم", decisionNote: "دلیل تصمیم", remedy: "راهکار", remedyNote: "شرح اجرا",
   requiredDocuments: "مدارک موردنیاز", laborCost: "هزینه نیروی کار", partsCost: "هزینه قطعه/فیلم", otherCost: "سایر هزینه‌ها",
   status: "وضعیت", reviewNote: "یادداشت بررسی", filmEnds: "پایان گارانتی فیلم", installEnds: "پایان گارانتی نصب",
-  claim: "ادعا", warrantyCode: "کد گارانتی", channel: "کانال", description: "شرح", qc: "QC", batch: "Batch", supplier: "تأمین‌کننده",
+  claim: "درخواست خدمات", warrantyCode: "کد گارانتی", channel: "کانال", description: "شرح", qc: "QC", batch: "Batch", supplier: "تأمین‌کننده",
   modelCode: "مدل", name: "نام", archived: "بایگانی", role: "نقش", active: "فعال", displayName: "نام نمایشی",
 };
 
@@ -99,11 +99,11 @@ export function NewClaimForm({ warrantyCode, onCreated }: { warrantyCode?: strin
     e.preventDefault(); setBusy(true); setMsg("");
     try {
       const c = await managementFetch<Claim>("claims", form);
-      setForm(blank); setMsg(`ادعا با شماره پیگیری ${c.id} ثبت شد.`); onCreated(c);
+      setForm(blank); setMsg(`درخواست خدمات با شماره پیگیری ${c.id} ثبت شد.`); onCreated(c);
     } catch (ex) { setMsg(errorText(ex)); } finally { setBusy(false); }
   }
   return <form className={`${s.card} ${s.adminForm}`} onSubmit={submit}>
-    <h2>ثبت ادعای گارانتی</h2>
+    <h2>ثبت درخواست خدمات گارانتی</h2>
     <div className={s.row2}>
       {!warrantyCode && <label>کد گارانتی<input required maxLength={32} dir="ltr" placeholder="SZ-…" value={form.warrantyCode} onChange={e => setForm({ ...form, warrantyCode: e.target.value.toUpperCase() })} /></label>}
       <label>کانال دریافت<select value={form.channel} onChange={e => setForm({ ...form, channel: e.target.value })}>{Object.entries(CHANNELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -125,8 +125,8 @@ export function WarrantyActivity({ code }: { code: string }) {
   if (error) return <p role="alert" className={s.errorText}>{error}</p>;
   if (!data) return <p className={s.loading}>در حال بارگذاری…</p>;
   return <>
-    <h3>ادعاهای این گارانتی</h3>
-    {data.claims.length === 0 ? <p className={s.empty}>ادعایی ثبت نشده است.</p> :
+    <h3>درخواست‌های خدمات این گارانتی</h3>
+    {data.claims.length === 0 ? <p className={s.empty}>درخواستی ثبت نشده است.</p> :
       <table className={s.table}><thead><tr><th>شماره پیگیری</th><th>مرحله</th><th>تصمیم</th><th>مهلت</th></tr></thead><tbody>
         {data.claims.map(c => <tr key={c.id}><td><a href={`#claims`} onClick={() => sessionStorage.setItem("sz-open-claim", c.id)}><code dir="ltr">{c.id}</code></a></td>
           <td>{STAGES[c.stage]}</td><td>{DECISIONS[c.decision]}</td><td><DueBadge c={c} /></td></tr>)}
@@ -178,10 +178,10 @@ function ClaimDialog({ id, onClose, onSaved }: { id: string; onClose: () => void
   const stageOrder = Object.keys(STAGES);
   const goingBack = c ? stageOrder.indexOf(form.stage) < stageOrder.indexOf(c.stage) : false;
 
-  return <div className={s.dialog} role="dialog" aria-modal="true" aria-label="پرونده ادعا" {...backdropProps(onClose)}>
+  return <div className={s.dialog} role="dialog" aria-modal="true" aria-label="پرونده درخواست خدمات" {...backdropProps(onClose)}>
     <div className={s.dialogInner}>
       <button type="button" onClick={onClose} className={s.dialogClose} aria-label="بستن">×</button>
-      <h2>پرونده ادعا — <span dir="ltr">{id}</span></h2>
+      <h2>پرونده درخواست خدمات — <span dir="ltr">{id}</span></h2>
       {!detail ? <p className={s.loading}>{msg || "در حال بارگذاری…"}</p> : <>
         <dl>
           {[["کد گارانتی", w?.code], ["وضعیت گارانتی", w?.status], ["مالک", w?.owner], ["موبایل", w?.phone], ["خودرو", `${w?.make} ${w?.model}`],
@@ -192,7 +192,7 @@ function ClaimDialog({ id, onClose, onSaved }: { id: string; onClose: () => void
         </dl>
         <p><b>شرح مشکل:</b> {c!.description}</p>
         {(detail.photos?.length ?? 0) > 0 && <><b>عکس‌های مشتری</b><ClaimPhotos ids={detail.photos!.map(p => p.id)} /></>}
-        <p className={s.empty} style={{ margin: "4px 0" }}>اگر علت «نصب» باشد و ادعا پذیرفته شود، به‌عنوان مرجوعی در پنل نصاب ثبت و از امتیاز او کم می‌شود.</p>
+        <p className={s.empty} style={{ margin: "4px 0" }}>اگر علت «نصب» باشد و درخواست خدمات پذیرفته شود، به‌عنوان مرجوعی در پنل نصاب ثبت و از امتیاز او کم می‌شود.</p>
         <p>
           <DueBadge c={c!} />{" "}
           تأیید دریافت تا {when(c!.due.acknowledgeBy)} · بررسی اولیه تا {when(c!.due.initialReviewBy)}
@@ -247,8 +247,8 @@ export function ClaimsPanel() {
 
   return <section>
     <header className={s.panelHead}>
-      <div><span className={s.eyebrow}>خدمات پس از فروش</span><h1>ادعاهای گارانتی</h1></div>
-{canEdit && <button type="button" className={s.btnPrimary} onClick={() => setShowNew(v => !v)}>{showNew ? "بستن فرم" : "ادعای جدید"}</button>}
+      <div><span className={s.eyebrow}>خدمات پس از فروش</span><h1>درخواست‌های خدمات گارانتی</h1></div>
+{canEdit && <button type="button" className={s.btnPrimary} onClick={() => setShowNew(v => !v)}>{showNew ? "بستن فرم" : "درخواست خدمات جدید"}</button>}
     </header>
     <p className={s.empty}>اهداف خدماتی پیشنهادی: تأیید دریافت ۲ روز کاری، بررسی اولیه ۳ روز کاری، تصمیم ۷ روز کاری پس از تکمیل مدارک (جمعه تعطیل). این‌ها هدف عملیاتی‌اند، نه مهلت قانونی.</p>
     {showNew && canEdit && <NewClaimForm onCreated={c => { list.reload(); setOpenId(c.id); setShowNew(false); }} />}
@@ -277,7 +277,7 @@ export function ClaimsPanel() {
           </tr>))}
         </tbody>
       </table>
-      {!list.loading && !list.items.length && <p className={s.empty}>ادعایی با این فیلترها یافت نشد.</p>}
+      {!list.loading && !list.items.length && <p className={s.empty}>درخواستی با این فیلترها یافت نشد.</p>}
       <Pager page={list.page} pageSize={list.pageSize} total={list.total} loading={list.loading} onPage={list.setPage} />
     </div>
     {openId && <ClaimDialog id={openId} onClose={() => setOpenId(null)} onSaved={list.reload} />}
@@ -295,7 +295,7 @@ export function HistoryPanel() {
   const set = (k: keyof typeof H_EMPTY) => (e: { target: { value: string } }) => setF(p => ({ ...p, [k]: e.target.value }));
   return <section>
     <header className={s.panelHead}><div><span className={s.eyebrow}>ردیابی</span><h1>سابقه تغییرات</h1></div></header>
-    <p className={s.empty}>هر تغییر در گارانتی‌ها، ادعاها، رول‌ها، محصولات، تنظیمات و کاربران با زمان، کاربر، مقدار قبلی و جدید و دلیل ثبت می‌شود. این سوابق قابل ویرایش یا حذف نیستند.</p>
+    <p className={s.empty}>هر تغییر در گارانتی‌ها، درخواست‌های خدمات، رول‌ها، محصولات، تنظیمات و کاربران با زمان، کاربر، مقدار قبلی و جدید و دلیل ثبت می‌شود. این سوابق قابل ویرایش یا حذف نیستند.</p>
     <FilterBar active={countActive(f)} onClear={() => setF(H_EMPTY)}>
       <label className={s.wide}>جستجو<input type="search" placeholder="شناسه، کاربر، دلیل یا مقدار" value={f.q} onChange={set("q")} /></label>
       <label>نوع<select value={f.entityType} onChange={set("entityType")}><option value="">همه</option>{Object.entries(ENTITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>

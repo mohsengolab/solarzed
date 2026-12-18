@@ -266,7 +266,15 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
         {
             var number = int.TryParse(q, out var n) ? n : -1;   // the register number, e.g. 12
             var byId = SeesCodes;
-            query = query.Where(r => r.Number == number || (byId && r.Id.Contains(q)) || (r.RollNo != null && r.RollNo.Contains(q)) || r.ModelCode.Contains(q) || r.Batch.Contains(q) || r.Supplier.Contains(q));
+            // An installer / representative (name, shop or mobile) finds the rolls in their hands and the rolls they installed from.
+            var digits = new string(q.Where(char.IsAsciiDigit).ToArray());
+            var mobile = digits.Length >= 6 ? (digits.StartsWith('0') ? "+98" + digits[1..] : digits) : null;
+            var people = db.PortalUsers.Where(u => u.Phone != null && ((u.ShopName != null && u.ShopName.Contains(q)) || (u.FirstName != null && u.FirstName.Contains(q))
+                || (u.LastName != null && u.LastName.Contains(q)) || (u.Name != null && u.Name.Contains(q)) || (mobile != null && u.Phone.Contains(mobile))))
+                .Select(u => u.Phone!);
+            query = query.Where(r => r.Number == number || (byId && r.Id.Contains(q)) || (r.RollNo != null && r.RollNo.Contains(q)) || r.ModelCode.Contains(q) || r.Batch.Contains(q) || r.Supplier.Contains(q)
+                || db.BoxLabels.Any(b => b.RollId == r.Id && ((b.Holder != null && b.Holder.Contains(q)) || (b.HolderPhone != null && ((mobile != null && b.HolderPhone.Contains(mobile)) || people.Contains(b.HolderPhone)))))
+                || db.WarrantyRegistrations.Any(w => w.RollId == r.Id && w.InstallerPhone != null && people.Contains(w.InstallerPhone)));
         }
         if (Paging.Term(f.Model) is { } model) { var m = model.ToUpperInvariant(); query = query.Where(r => r.ModelCode == m); }
         if (Paging.Term(f.Batch) is { } batch) query = query.Where(r => r.Batch.Contains(batch));
@@ -373,7 +381,10 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
             taken.AddRange(await db.BoxLabels.Where(b => rollNos.Contains(b.Id)).Select(b => b.Id).ToListAsync());
             if (taken.Count > 0) return Conflict(new { error = $"These ROLL NOs are already registered: {string.Join(", ", taken.Distinct().Take(10))}" });
         }
-        else if (req.Quantity < 1 || req.Quantity > 200) return BadRequest(new { error = "quantity 1–200" });
+        // Every roll needs its carton ROLL NO: a Serial Number is never generated without one.
+        else return BadRequest(new { error = "Enter the ROLL NO of every carton." });
+        if (req.WidthCm is null || req.LengthM is null) return BadRequest(new { error = "Enter the roll width and length." });
+        if (req.WarehouseId is null) return BadRequest(new { error = "Choose an active warehouse." });
         if (!System.Text.RegularExpressions.Regex.IsMatch(req.ModelCode, "^[A-Za-z0-9-]{1,24}$") ||
             string.IsNullOrWhiteSpace(req.Batch) || req.Batch.Length > 32)
             return BadRequest(new { error = "Valid model code and batch (max 32) are required." });
@@ -494,7 +505,18 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
         if (roll == null) return NotFound();
         id = roll.Id;
         // Other staff may only move a roll (location) and change its stock status.
-        if (!SeesCodes) req = req with { Qc = null, Batch = null, Supplier = null, WidthCm = null, LengthM = null, RollNo = null, MaxInstalls = null };
+        if (!SeesCodes) req = req with { Qc = null, Batch = null, Supplier = null, WidthCm = null, LengthM = null, RollNo = null, MaxInstalls = null, ModelCode = null };
+
+        // The film model may change while no vehicle got a warranty from the roll; the new model must be of the same type.
+        var modelCode = string.IsNullOrWhiteSpace(req.ModelCode) ? roll.ModelCode : req.ModelCode.Trim().ToUpperInvariant();
+        if (modelCode != roll.ModelCode)
+        {
+            var product = await db.Products.FindAsync(modelCode);
+            if (product == null || product.Archived) return BadRequest(new { error = "Define this film model in Products first." });
+            if (product.Type != roll.Type) return BadRequest(new { error = "Product is archived or its type does not match." });
+            if (await db.WarrantyRegistrations.AnyAsync(w => w.RollId == id))
+                return Conflict(new { error = "Warranties were already registered from this roll, so its film model cannot change." });
+        }
 
         var st = roll.Status;
         var qc = roll.Qc;
@@ -557,7 +579,7 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
 
         var before = new { roll.Status, roll.Qc, roll.Batch, roll.Supplier, roll.WidthCm, roll.LengthM, roll.RollNo };
         AuditLog.Add(db, Actor, "roll", roll.Id, "updated", AuditLog.Diff(
-            ("status", before.Status, st), ("qc", before.Qc, qc), ("rollNo", before.RollNo, rollNo),
+            ("status", before.Status, st), ("qc", before.Qc, qc), ("rollNo", before.RollNo, rollNo), ("modelCode", roll.ModelCode, modelCode),
             ("batch", before.Batch, string.IsNullOrWhiteSpace(req.Batch) ? before.Batch : req.Batch.Trim()),
             ("supplier", before.Supplier, supplier ?? before.Supplier),
             ("widthCm", before.WidthCm, req.WidthCm ?? before.WidthCm), ("lengthM", before.LengthM, req.LengthM ?? before.LengthM),
@@ -568,6 +590,12 @@ public class AdminController(AppDbContext db, IConfiguration cfg, Microsoft.AspN
         roll.Status = st;
         roll.Qc = qc;
         roll.RollNo = rollNo;
+        if (modelCode != roll.ModelCode)
+        {
+            roll.ModelCode = modelCode;
+            // An issued (unused) card for this roll's carton shows the model too.
+            foreach (var label in await db.BoxLabels.Where(b => b.RollId == id).ToListAsync()) label.Product = modelCode;
+        }
         if (!string.IsNullOrWhiteSpace(req.Batch)) roll.Batch = req.Batch.Trim();
         if (supplier != null) roll.Supplier = supplier;
         if (req.WidthCm is { } width) roll.WidthCm = width;
@@ -742,7 +770,7 @@ public class RollSearch
 }
 public record DecisionRequest(string Status, string? Note);
 public record UpdateRollRequest(string? Status, string? Qc, string? Note, string? Batch = null, string? Supplier = null, decimal? WidthCm = null, decimal? LengthM = null, string? RollNo = null, string? Location = null,
-    string? TransferInfo = null, DateTime? DeliveredAt = null, int? MaxInstalls = null);
+    string? TransferInfo = null, DateTime? DeliveredAt = null, int? MaxInstalls = null, string? ModelCode = null);
 public record RollLocation(string Kind, int Id, string Name, string? Phone);
 public record RollHistoryEvent(DateTime At, string Kind, string? From, string? To, string? Detail, DateTime? DeliveredAt, string? By,
     DateOnly? Installed = null, string? Status = null, string? ApprovedBy = null);

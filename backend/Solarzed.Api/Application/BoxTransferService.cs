@@ -28,6 +28,7 @@ public record BoxHistory(string Id, string Product, string? RollId, bool Activat
 public record HolderSummary(string? Holder, string? Phone, int Boxes);
 /// <param name="Phone">Null for a legacy holder recorded by name only.</param>
 public record HolderRow(string? Phone, string? Name, string? FirstName, string? LastName, string? ShopName, int Boxes, DateTime? LastAt);
+public record WarehouseStock(int Id, string Name, int Rolls);
 public record HolderDetail(string? Phone, string? Name, string? FirstName, string? LastName, string? ShopName, string? City, int Boxes,
     HeldBox[] Held, TransferView[] Transfers);
 /// <summary>A roll someone holds, with what the roll is: product, size, warranty years and film specs.</summary>
@@ -318,12 +319,21 @@ public class BoxTransferService(AppDbContext db)
     /// People holding not-yet-activated rolls, one row per mobile, searched by name, family name, shop, mobile or a
     /// ROLL NO they hold. The central warehouse is counted separately.
     /// </summary>
+    /// <summary>Every active warehouse with the rolls in stock there (rolls, not only cartons with an issued card).</summary>
+    public async Task<WarehouseStock[]> WarehouseStocks()
+    {
+        var counts = await RollService.InWarehouse(db).GroupBy(r => r.WarehouseId!.Value)
+            .Select(g => new { Id = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Count);
+        var list = await db.Warehouses.AsNoTracking().Where(w => !w.Archived || counts.Keys.Contains(w.Id)).OrderBy(w => w.Name).ToListAsync();
+        return list.Select(w => new WarehouseStock(w.Id, w.Name, counts.GetValueOrDefault(w.Id))).ToArray();
+    }
+
     public async Task<(PagedResult<HolderRow> Page, int Warehouse)> SearchHolders(string? q, PageQuery page)
     {
         var groups = await db.BoxLabels.AsNoTracking().Where(x => x.ActivatedAt == null)
             .GroupBy(x => new { x.HolderPhone, x.Holder })
             .Select(g => new { g.Key.HolderPhone, g.Key.Holder, Boxes = g.Count(), Last = g.Max(x => x.HeldSince) }).ToListAsync();
-        var warehouse = groups.Where(g => g.HolderPhone == null && g.Holder == null).Sum(g => g.Boxes);
+        var warehouse = await RollService.InWarehouse(db).CountAsync();
         var people = groups.Where(g => g.HolderPhone != null || g.Holder != null)
             .GroupBy(g => Key(g.HolderPhone, g.Holder))
             .Select(g => new { Phone = g.First().HolderPhone, Holder = g.OrderByDescending(x => x.Last).First().Holder, Boxes = g.Sum(x => x.Boxes), Last = g.Max(x => x.Last) })

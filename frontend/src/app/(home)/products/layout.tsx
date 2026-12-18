@@ -1,3 +1,4 @@
+import { tableOf } from "@/lib/i18n/tables";
 import SiteHeader, { SiteFooter } from "../_shared/SiteHeader";
 import HomeMotion from "../HomeMotion";
 import { dirOf } from "@/lib/i18n";
@@ -10,7 +11,7 @@ import { getLang } from "@/lib/i18n/server";
 export default async function ProductsLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
   return (
-    <LangProvider lang={lang}>
+    <LangProvider lang={lang} table={tableOf(lang)}>
       <div lang={lang} dir={dirOf(lang)}>
         <SiteHeader lang={lang} />
         {children}

@@ -53,7 +53,7 @@ button.kpi:hover { border-color: var(--sz-teal); background: rgb(var(--sz-tint) 
 .chartHead h2 { margin: 0; font-size: 1.125rem; }
 .twoColumns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
 .legend { display: flex; flex-wrap: wrap; gap: 18px; color: var(--sz-fg-2); font-size: .875rem; margin: 14px 0 24px; }
-.legend > span { display: inline-flex; align-items: center; gap: 7px; }
+.legend > span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
 .chartScroll { overflow-x: auto; padding: 8px 0 34px; }
 .plot { display: grid; grid-template-columns: auto 1fr; gap: 10px; height: 260px; direction: ltr; }
@@ -142,7 +142,7 @@ button.kpi:hover { border-color: var(--sz-teal); background: rgb(var(--sz-tint) 
 }
 .mapBar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; margin-bottom: 10px; }
 .mapBar .field { flex: 0 1 260px; }
-.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: .8125rem; color: var(--sz-fg-3); }
-.legend span { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-inline-start: 6px; }
+.mapLegend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: .8125rem; color: var(--sz-fg-3); }
+.mapLegend span { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-inline-start: 6px; }
 .dragging { opacity: .45; }
 .saved > span[draggable="true"] { cursor: grab; }

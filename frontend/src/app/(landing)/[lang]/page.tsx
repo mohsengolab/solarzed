@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import HomeContent from "../../(home)/_shared/HomeContent";
-import { LANDING, isLandingLang } from "../../(home)/_shared/landingCopy";
+import { LANDING, LANDING_LANGS, isLandingLang } from "../../(home)/_shared/landingCopy";
 
-const LANGUAGES = { en: "https://solarzed.com", fa: "https://solarzed.com/fa", ar: "https://solarzed.com/ar", "x-default": "https://solarzed.com" };
+const LANGUAGES = Object.fromEntries([
+  ...LANDING_LANGS.map(l => [l, l === "en" ? "https://solarzed.com" : `https://solarzed.com/${l}`]),
+  ["x-default", "https://solarzed.com"],
+]);
 
 export async function generateMetadata({ params }: PageProps<"/[lang]">): Promise<Metadata> {
   const { lang } = await params;

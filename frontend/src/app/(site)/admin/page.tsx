@@ -17,6 +17,8 @@ import RollHolders from "./RollHolders";
 import { printQrLabels, printQrImage } from "./qrPrint";
 import { ProductsPanel, CustomersPanel, AccountPanel, UsersPanel } from "./ManagementPanels";
 import { WarehousesPanel, WarehouseIcon, PersonIcon } from "./WarehousesPanel";
+import { ProductGroupsPanel } from "./ProductGroupsPanel";
+import { productGroups, type ProductGroup } from "@/lib/api";
 import TicketsPanel from "./TicketsPanel";
 import StatsPanel from "./StatsPanel";
 import { PartnersPanel, ReviewPanel, WarrantyPhotos } from "./PartnersPanels";
@@ -29,10 +31,10 @@ import { ReportWarranties, ReportRolls } from "./Reports";
 import { formatPhone } from "@/lib/countries";
 
 type Role = "superadmin" | "admin" | "counter";
-const VIEWS = ["overview", "stats", "reports", "warranties", "review", "partners", "claims", "rolls", "transfers", "holders", "warehouses", "products", "customers", "tickets", "labels", "history", "sms", "settings", "account", "users", "roles"] as const;
+const VIEWS = ["overview", "stats", "reports", "warranties", "review", "partners", "claims", "rolls", "transfers", "holders", "warehouses", "groups", "products", "customers", "tickets", "labels", "history", "sms", "settings", "account", "users", "roles"] as const;
 type View = typeof VIEWS[number];
 const LABELS: Record<View, string> = {
-  overview: "نمای کلی", stats: "آمار", reports: "گزارش‌ها", warranties: "گارانتی‌ها", review: "بررسی عکس‌ها (کانتر)", partners: "همکاران", claims: "ادعاها", history: "سابقه تغییرات", rolls: "رول‌ها", transfers: "انتقال رول", holders: "دارندگان رول", warehouses: "انبارها", products: "محصولات",
+  overview: "نمای کلی", stats: "آمار", reports: "گزارش‌ها", warranties: "گارانتی‌ها", review: "بررسی عکس‌ها (کانتر)", partners: "همکاران", claims: "خدمات گارانتی", history: "سابقه تغییرات", rolls: "رول‌ها", transfers: "انتقال رول", holders: "دارندگان رول", warehouses: "انبارها", groups: "گروه‌های محصول", products: "محصولات",
   labels: "برچسب‌ها", customers: "مشتریان", tickets: "تیکت‌ها", sms: "پیامک", settings: "تنظیمات", account: "حساب کاربری", users: "کاربران", roles: "دسترسی نقش‌ها",
 };
 // Which pages a role sees is chosen by the super administrator («دسترسی نقش‌ها»); the API sends the role's permissions
@@ -46,6 +48,7 @@ function allowedViews({ role, perms }: Session): View[] {
     if (v === "review" && role === "superadmin") return false;
     // Sending rolls is its own page; the super administrator gives it to roles with «انتقال رول».
     if (v === "transfers" || v === "holders") return perms.has("rolls.transfer") || perms.has("labels.transfer");
+    if (v === "groups") return perms.has("products.view");
     return perms.has(`${v}.view`);
   });
 }
@@ -66,6 +69,7 @@ const NavIcons: Record<View, JSX.Element> = {
   rolls:    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><ellipse cx="12" cy="12" rx="10" ry="4"/><path d="M2 12v6c0 2.2 4.5 4 10 4s10-1.8 10-4v-6"/><path d="M2 6v6c0 2.2 4.5 4 10 4s10-1.8 10-4V6"/></svg>,
   transfers:<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3l4 4-4 4"/><path d="M21 7H9"/><path d="M7 21l-4-4 4-4"/><path d="M3 17h12"/></svg>,
   holders:  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><ellipse cx="19" cy="15" rx="3" ry="1.5"/><path d="M16 15v4c0 .8 1.3 1.5 3 1.5s3-.7 3-1.5v-4"/></svg>,
+  groups:   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><path d="M17 13v8M13 17h8"/></svg>,
   products: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>,
   labels:   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>,
   customers:<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
@@ -167,7 +171,7 @@ function LoginView({ onLogin }: { onLogin: (session: Session) => void }) {
     <div className={styles.loginWrap}>
       <form onSubmit={onSubmit} className={styles.loginCard} dir="rtl">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/assets/solarzed-original.png" alt="SOLARZED" width={200} height={40} />
+        <img className={styles.loginLogo} src="/assets/solarzed-original.png" alt="SOLARZED" width={200} height={40} />
         <h1>{fa("Warranty administration")}</h1>
         <p>{fa("Sign in to review installations, manage rolls and set coverage.")}</p>
         <label htmlFor="username">{fa("Username")}</label>
@@ -187,7 +191,7 @@ function LoginView({ onLogin }: { onLogin: (session: Session) => void }) {
 
 const NAV_GROUPS: { label?: string; views: View[] }[] = [
   { views: ["overview", "stats", "reports"] },
-  { label: "مدیریت", views: ["warranties", "review", "partners", "claims", "tickets", "rolls", "transfers", "holders", "warehouses", "products", "customers", "labels", "history"] },
+  { label: "مدیریت", views: ["warranties", "review", "partners", "claims", "tickets", "rolls", "transfers", "holders", "warehouses", "groups", "products", "customers", "labels", "history"] },
   { label: "پیکربندی", views: ["sms", "settings"] },
   { label: "حساب", views: ["account", "users", "roles"] },
 ];
@@ -242,6 +246,7 @@ function AdminApp({ view: wanted, role, allowed, onNav, onLogout }: { view: View
         {view === "stats"     && <StatsPanel />}
         {view === "reports"   && <ReportsPanel />}
         {view === "products"  && <ProductsPanel />}
+        {view === "groups"    && <ProductGroupsPanel />}
         {view === "customers" && <CustomersPanel />}
         {view === "account"   && <AccountPanel role={role} />}
         {view === "users"     && <UsersPanel />}
@@ -292,10 +297,10 @@ function OverviewPanel({ onNav }: { onNav: (v: View) => void }) {
           <div key={String(k)} className={styles.kpi}><span>{k}</span><b>{Number(v).toLocaleString("fa-IR")}</b></div>
         ))}
         <button type="button" className={styles.kpi} onClick={() => onNav("claims")} style={{ textAlign: "inherit", cursor: "pointer" }}>
-          <span>ادعاهای باز</span><b>{Number(d.openClaims ?? 0).toLocaleString("fa-IR")}</b>
+          <span>درخواست‌های خدمات باز</span><b>{Number(d.openClaims ?? 0).toLocaleString("fa-IR")}</b>
         </button>
         <button type="button" className={styles.kpi} onClick={() => onNav("claims")} style={{ textAlign: "inherit", cursor: "pointer" }}>
-          <span>ادعاهای دارای تأخیر</span><b style={d.overdueClaims ? { color: "var(--sz-red)" } : undefined}>{Number(d.overdueClaims ?? 0).toLocaleString("fa-IR")}</b>
+          <span>درخواست‌های خدمات دارای تأخیر</span><b style={d.overdueClaims ? { color: "var(--sz-red)" } : undefined}>{Number(d.overdueClaims ?? 0).toLocaleString("fa-IR")}</b>
         </button>
       </div>
       <div className={styles.card}>
@@ -303,7 +308,7 @@ function OverviewPanel({ onNav }: { onNav: (v: View) => void }) {
         {d.queue.length === 0
           ? <p className={styles.empty}>صف خالی است.</p>
           : <table className={styles.table}>
-              <thead><tr><th>کد</th><th>خودرو</th><th>تاریخ نصب</th><th>پرچم‌ها</th></tr></thead>
+              <thead><tr><th>کد</th><th>خودرو</th><th>تاریخ نصب</th><th>هشدارها</th></tr></thead>
               <tbody>
                 {d.queue.map(w => (
                   <tr key={w.code} onClick={() => onNav("warranties")} style={{ cursor: "pointer" }}>
@@ -398,7 +403,7 @@ function ReportSummary() {
         <div className={styles.card}>
           <h2>صف بررسی ({data.queue.length.toLocaleString("fa-IR")} مورد)</h2>
           <table className={styles.table}>
-            <thead><tr><th>کد</th><th>خودرو</th><th>تاریخ نصب</th><th>پرچم‌ها</th></tr></thead>
+            <thead><tr><th>کد</th><th>خودرو</th><th>تاریخ نصب</th><th>هشدارها</th></tr></thead>
             <tbody>
               {data.queue.map(w => (
                 <tr key={w.code}>
@@ -531,8 +536,8 @@ function WarrantiesPanel() {
       <FilterBar active={countActive(f)} onClear={() => setF(W_EMPTY)}>
         <label className={styles.wide}>جستجوی گارانتی<input type="search" placeholder="کد، مالک، موبایل، VIN، پلاک، ROLL NO، فاکتور" value={f.q} onChange={set("q")} /></label>
         <label>نوع محصول<select value={f.type} onChange={set("type")}><option value="">همه انواع</option><option value="tint">فیلم شیشه</option><option value="ppf">PPF</option></select></label>
-        <label>پرچم‌ها<select value={f.flagged} onChange={set("flagged")}><option value="">هر</option><option value="true">فقط دارای پرچم</option><option value="false">بدون پرچم</option></select></label>
-        <label>پرچم مشخص<select value={f.flag} onChange={set("flag")}><option value="">هر پرچم</option>{FLAGS.map(x => <option key={x} value={x}>{fa(x)}</option>)}</select></label>
+        <label>هشدارها<select value={f.flagged} onChange={set("flagged")}><option value="">هر</option><option value="true">فقط دارای هشدار</option><option value="false">بدون هشدار</option></select></label>
+        <label>هشدار مشخص<select value={f.flag} onChange={set("flag")}><option value="">هر هشدار</option>{FLAGS.map(x => <option key={x} value={x}>{fa(x)}</option>)}</select></label>
         <label>برند / مدل خودرو<input value={f.make} onChange={set("make")} /></label>
         <label>نصاب / فروشنده<input value={f.installer} onChange={set("installer")} /></label>
         <label>نصب از<input type="date" value={f.installedFrom} onChange={set("installedFrom")} /></label>
@@ -546,7 +551,7 @@ function WarrantiesPanel() {
         <table className={`${styles.table} ${list.loading ? styles.tableBusy : ""}`}>
           <thead><tr><th title="شماره ردیف؛ تیک برای چاپ QR گارانتی">ردیف</th><SortTh column="code" label="کد" {...sortProps} /><SortTh column="owner" label="مالک" {...sortProps} /><SortTh column="make" label="خودرو" {...sortProps} />
             <SortTh column="type" label="نوع" {...sortProps} /><SortTh column="installer" label="نصاب" {...sortProps} /><SortTh column="installed" label="نصب" {...sortProps} />
-            <SortTh column="filmEnds" label="پایان فیلم" {...sortProps} /><SortTh column="status" label="وضعیت" {...sortProps} /><th>تأییدکننده (کانتر)</th><th>پرچم‌ها</th></tr></thead>
+            <SortTh column="filmEnds" label="پایان گارانتی" {...sortProps} /><SortTh column="status" label="وضعیت" {...sortProps} /><th>تأییدکننده (کانتر)</th><th>هشدارها</th></tr></thead>
           <tbody>
             {list.items.map((w, i) => (
               <tr key={String(w.ref ?? w.code)} onClick={() => { setSelected(w); setDecStatus("active"); setDecNote(""); setMsg(""); }} style={{ cursor: "pointer" }}>
@@ -628,7 +633,7 @@ function WarrantiesPanel() {
               ];
               return <>
                 {flags.length > 0 && <div className={styles.wFlags} role="note">
-                  <b>پرچم‌ها</b>{flags.map(x => <span key={x} className={styles.wFlag}>{fa(x)}</span>)}
+                  <b>هشدارها</b>{flags.map(x => <span key={x} className={styles.wFlag}>{fa(x)}</span>)}
                 </div>}
                 <div className={styles.wGroups}>
                   {groups.map(([title, rows]) => {
@@ -759,7 +764,7 @@ function RollHistoryItem({ h }: { h: RollHistoryEvent }) {
 function RollsPanel() {
   const can = useCan();
   const seesCodes = can("codes.view");
-  const [form, setForm] = useState({ modelCode: "", type: "tint", batch: "", supplier: "", qc: "pending", widthCm: "", lengthM: "", maxInstalls: "", warehouseId: "" });
+  const [form, setForm] = useState({ groupId: "", modelCode: "", type: "tint", batch: "", supplier: "", qc: "pending", widthCm: "", lengthM: "", maxInstalls: "", warehouseId: "" });
   // Location choices: warehouses (for receipt and moves) and system users (who can hold a roll).
   const [locations, setLocations] = useState<{ warehouses: { id: number; name: string }[]; users: { id: number; name: string }[] }>({ warehouses: [], users: [] });
   const [editLocation, setEditLocation] = useState("");
@@ -767,10 +772,13 @@ function RollsPanel() {
   const [rollNos, setRollNos] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState(false);
-  const [products, setProducts] = useState<({ code: string; name: string; type: string; archived: boolean } & Partial<Record<SpecKey, number | null>>)[]>([]);
+  const [products, setProducts] = useState<({ code: string; name: string; type: string; archived: boolean; groupId?: number | null } & Partial<Record<SpecKey, number | null>>)[]>([]);
   // Product group (window film / PPF) first, then the film model printed on the carton (e.g. PC15).
   // A group with a single model selects it automatically.
-  const models = products.filter(p => !p.archived && p.type === form.type);
+  const [groups, setGroups] = useState<ProductGroup[]>([]);
+  useEffect(() => { productGroups().then(r => setGroups(r.items.filter(g => !g.archived))).catch(() => {}); }, []);
+  const group = groups.find(g => String(g.id) === form.groupId) ?? groups[0];
+  const models = products.filter(p => !p.archived && (group ? p.groupId === group.id || (p.groupId == null && p.type === group.type) : p.type === form.type));
   const selectedProduct = models.find(p => p.code === form.modelCode) ?? (models.length === 1 ? models[0] : undefined);
   const [f, setF] = useState(R_EMPTY);
   const [edit, setEdit] = useState<RollRow | null>(null);
@@ -832,7 +840,7 @@ function RollsPanel() {
     try {
       await adminUpdateRoll(edit.id || String(edit.number), {
         qc: edit.qc, status: edit.status, note,
-        batch: edit.batch, supplier: edit.supplier, widthCm: edit.widthCm ?? null, lengthM: edit.lengthM ?? null, maxInstalls: edit.maxInstalls ?? null, rollNo: edit.rollNo ?? "", location: editLocation,
+        modelCode: edit.modelCode, batch: edit.batch, supplier: edit.supplier, widthCm: edit.widthCm ?? null, lengthM: edit.lengthM ?? null, maxInstalls: edit.maxInstalls ?? null, rollNo: edit.rollNo ?? "", location: editLocation,
         ...(moving ? { transferInfo, deliveredAt: deliveredAt ? new Date(`${deliveredAt}+03:30`).toISOString() : null } : {}),
       });
       list.reload(); setEdit(null); setMsg("موجودی به‌روزرسانی شد.");
@@ -853,7 +861,13 @@ function RollsPanel() {
     try {
       const num = (v: string) => (v.trim() === "" ? null : Number(v));
       if (!selectedProduct) { setMsg("مدل فیلم را انتخاب کنید."); return; }
-      const made = await adminCreateRolls({ ...form, modelCode: selectedProduct.code, quantity: rollNos.length || 1, rollNos, widthCm: num(form.widthCm), lengthM: num(form.lengthM), maxInstalls: num(form.maxInstalls), warehouseId: receiveWarehouse ? Number(receiveWarehouse) : null }) as { id: string | null; number: number }[];
+      const missing = [
+        !form.batch.trim() && "Batch", !/^[A-Za-z]{3}$/.test(form.supplier) && "کد تأمین‌کننده (۳ حرف انگلیسی)",
+        !form.widthCm.trim() && "عرض رول", !form.lengthM.trim() && "طول رول", !form.maxInstalls.trim() && "تعداد مجاز نصب",
+        !receiveWarehouse && "انبار", !rollNos.length && "ROLL NO",
+      ].filter(Boolean);
+      if (missing.length) { setMsg(`این موارد را وارد کنید: ${missing.join("، ")}. بدون همه مشخصات Serial Number ساخته نمی‌شود.`); return; }
+      const made = await adminCreateRolls({ ...form, type: selectedProduct.type, modelCode: selectedProduct.code, quantity: rollNos.length, rollNos, widthCm: num(form.widthCm), lengthM: num(form.lengthM), maxInstalls: num(form.maxInstalls), warehouseId: receiveWarehouse ? Number(receiveWarehouse) : null }) as { id: string | null; number: number }[];
       const ids = made.map(r => r.id ?? `#${r.number}`);
       setRollNos([]);
       setMsg(`${ids.length.toLocaleString("fa-IR")} رول ساخته شد: ${ids.join("، ")}`);
@@ -888,9 +902,9 @@ function RollsPanel() {
         <form onSubmit={onSubmit} className={styles.adminForm}>
           <div className={styles.row2}>
             <label>گروه محصول
-              <select value={form.type} onChange={e => setForm(p => ({ ...p, type: e.target.value, modelCode: "" }))}>
-                <option value="tint">فیلم شیشه (Window Film)</option>
-                <option value="ppf">فیلم محافظ رنگ (PPF)</option>
+              <select required value={group ? String(group.id) : ""} onChange={e => { const g = groups.find(x => String(x.id) === e.target.value); setForm(p => ({ ...p, groupId: e.target.value, type: g?.type ?? p.type, modelCode: "" })); }}>
+                {!groups.length && <option value="">ابتدا در «گروه‌های محصول» گروه تعریف کنید</option>}
+                {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
             </label>
             <label>مدل فیلم (روی کارتن)
@@ -925,7 +939,7 @@ function RollsPanel() {
                 onChange={e => setForm(p => ({ ...p, widthCm: e.target.value }))} />
             </label>
             <label>انبار
-              <select value={receiveWarehouse} onChange={e => setForm(p => ({ ...p, warehouseId: e.target.value }))}>
+              <select required value={receiveWarehouse} onChange={e => setForm(p => ({ ...p, warehouseId: e.target.value }))}>
                 {!locations.warehouses.length && <option value="">ابتدا در «انبارها» انبار تعریف کنید</option>}
                 {locations.warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>
@@ -941,7 +955,7 @@ function RollsPanel() {
           </div>
           <div>
             <SerialInput label="ROLL NO (بارکد کارخانه روی کارتن؛ با بارکدخوان، تایپ یا فایل اکسل)" value={rollNos} onChange={setRollNos} />
-            <small style={{ opacity: .75 }}>هر کارتن یک رول است: برای هر ROLL NO یک رول ساخته می‌شود. اگر خالی بماند، یک رول ساخته می‌شود و ROLL NO را بعداً در «مدیریت» همان رول وارد کنید.</small>
+            <small style={{ opacity: .75 }}>هر کارتن یک رول است: برای هر ROLL NO یک رول ساخته می‌شود. ROLL NO الزامی است؛ بدون آن Serial Number ساخته نمی‌شود.</small>
           </div>
           <button type="submit" className={styles.btnPrimary} disabled={saving}>
             {saving ? "در حال ساخت…" : "ساخت Serial Number ↗"}
@@ -957,7 +971,7 @@ function RollsPanel() {
         </div>
       </div>
       <FilterBar active={countActive(f)} onClear={() => setF(R_EMPTY)}>
-        <label className={styles.wide}>جستجوی موجودی<input type="search" placeholder={seesCodes ? "شماره، Serial Number، ROLL NO، مدل، Batch یا تأمین‌کننده" : "شماره، ROLL NO، مدل، Batch یا تأمین‌کننده"} value={f.q} onChange={set("q")} /></label>
+        <label className={styles.wide}>جستجوی موجودی<input type="search" placeholder={seesCodes ? "شماره، Serial Number، ROLL NO، مدل، Batch، تأمین‌کننده یا همکار (نام، فروشگاه، موبایل)" : "شماره، ROLL NO، مدل، Batch، تأمین‌کننده یا همکار (نام، فروشگاه، موبایل)"} value={f.q} onChange={set("q")} /></label>
         <label>محصول<select value={f.model} onChange={set("model")}><option value="">همه محصولات</option>{products.map(p => <option key={p.code} value={p.code}>{p.code}</option>)}</select></label>
         <label>نوع<select value={f.type} onChange={set("type")}><option value="">همه انواع</option><option value="tint">فیلم شیشه</option><option value="ppf">PPF</option></select></label>
         <label>فیلتر QC<select value={f.qc} onChange={set("qc")}><option value="">هر QC</option><option value="pending">در انتظار</option><option value="approved">تأیید شده</option><option value="rejected">رد شده</option></select></label>
@@ -975,9 +989,9 @@ function RollsPanel() {
       {list.error && <p role="alert" className={styles.errorText}>{list.error}</p>}
       <div className={`${styles.card} ${styles.rollsCard}`}>
         <table className={`${styles.table} ${styles.tableCompact} ${seesCodes ? "" : styles.noCodes} ${list.loading ? styles.tableBusy : ""}`}>
-          <thead><tr><SortTh column="number" label="#" {...sortProps} /><th>Item</th><SortTh column="id" label="Serial Number" {...sortProps} /><SortTh column="rollNo" label="ROLL NO" {...sortProps} /><SortTh column="modelCode" label="مدل" {...sortProps} /><SortTh column="type" label="نوع" {...sortProps} />
-            <SortTh column="batch" label="Batch" {...sortProps} /><th>ابعاد</th><th>مصرف‌شده / کل</th><SortTh column="qc" label="QC" {...sortProps} />
-            <th>لوکیشن</th><th>نصب‌ها</th><SortTh column="receivedAt" label="دریافت" {...sortProps} /><th>عملیات</th></tr></thead>
+          <thead><tr><SortTh column="number" label="#" {...sortProps} /><th>Item</th><SortTh column="id" label="Serial Number" {...sortProps} /><SortTh column="rollNo" label="ROLL NO" {...sortProps} /><SortTh column="modelCode" label="مدل / نوع" {...sortProps} />
+            <SortTh column="batch" label="Batch / ابعاد" {...sortProps} /><th>مصرف‌شده / نصب‌ها</th><SortTh column="qc" label="QC" {...sortProps} />
+            <th>لوکیشن</th><SortTh column="receivedAt" label="دریافت" {...sortProps} /><th>عملیات</th></tr></thead>
           <tbody>
             {list.items.map(r => (
               <tr key={r.id || r.number} style={created.includes(r.id) ? { background: "rgb(var(--sz-tint) / 0.08)" } : undefined}>
@@ -988,15 +1002,12 @@ function RollsPanel() {
                 </button>}</td>
                 <td><code dir="ltr">{r.id}</code></td>
                 <td>{r.rollNo ? <code dir="ltr">{r.rollNo}</code> : "—"}{r.cards > 0 && <small style={{ display: "block", opacity: .7 }}>کارت صادر شده</small>}</td>
-                <td>{r.modelCode}</td>
-                <td>{r.type}</td>
-                <td>{r.batch}</td>
-                <td dir="ltr" style={{ whiteSpace: "nowrap" }}>{r.widthCm != null && r.lengthM != null ? `${r.widthCm}×${r.lengthM}` : "—"}</td>
-                <td style={{ whiteSpace: "nowrap" }}><RollUsage r={r} /></td>
+                <td>{r.modelCode}<small style={{ display: "block", opacity: .7 }}>{r.type === "ppf" ? "PPF" : "فیلم شیشه"}</small></td>
+                <td>{r.batch}<small dir="ltr" style={{ display: "block", opacity: .7, whiteSpace: "nowrap" }}>{r.widthCm != null && r.lengthM != null ? `${r.widthCm}×${r.lengthM}` : "—"}</small></td>
+                <td style={{ whiteSpace: "nowrap" }}><RollUsage r={r} /><small style={{ display: "block", opacity: .7 }}>نصب {r.installs.toLocaleString("fa-IR")}{r.maxInstalls != null && ` از ${r.maxInstalls.toLocaleString("fa-IR")}`}</small></td>
                 <td><QcMark qc={r.qc} /></td>
                 <td><LocationCell loc={r.location} />{r.lastTransfer?.deliveredAt && <small style={{ display: "block", opacity: .7 }} title={`${r.lastTransfer.from || "نامشخص"} ← ${r.lastTransfer.to || "نامشخص"}${r.lastTransfer.info ? ` · ${r.lastTransfer.info}` : ""}`}>
                   تحویل {new Date(r.lastTransfer.deliveredAt).toLocaleString(FA_DATE, { ...IRAN_TZ, dateStyle: "short", timeStyle: "short" })}</small>}{r.finished && r.status !== "void" ? <small style={{ display: "block", color: "var(--sz-red)" }}>تمام شده</small> : r.status !== "instock" && <small style={{ display: "block", opacity: .7 }}>{fa(r.status)}</small>}</td>
-                <td>{r.installs.toLocaleString("fa-IR")}{r.maxInstalls != null && <small style={{ opacity: .7 }}> از {r.maxInstalls.toLocaleString("fa-IR")}</small>}</td>
                 <td>{new Date(r.receivedAt).toLocaleDateString(FA_DATE, IRAN_TZ)}</td>
                 <td><div className={styles.rowActions}>
                   <button type="button" className={`${styles.ghost} ${styles.iconBtn}`} title="تاریخچه" aria-label={`تاریخچه رول ${r.number}`} onClick={() => openHistory(r)}>
@@ -1040,6 +1051,11 @@ function RollsPanel() {
             title={edit.cards > 0 ? "کارت صادر شده، قابل تغییر نیست" : undefined}
             onChange={e => setEdit({ ...edit, rollNo: e.target.value.replace(/\s+/g, "").toUpperCase() })} />
             {edit.cards > 0 && <small style={{ fontSize: 12, fontWeight: 400, opacity: .7 }}>کارت صادر شده، قابل تغییر نیست</small>}</label>
+          <label>مدل فیلم<select value={edit.modelCode} disabled={edit.installs > 0} title={edit.installs > 0 ? "از این رول گارانتی ثبت شده، مدل قابل تغییر نیست" : undefined}
+            onChange={e => setEdit({ ...edit, modelCode: e.target.value })}>
+            {!products.some(p => p.code === edit.modelCode) && <option value={edit.modelCode}>{edit.modelCode}</option>}
+            {products.filter(p => p.type === edit.type && (!p.archived || p.code === edit.modelCode)).map(p => <option key={p.code} value={p.code}>{p.code} · {p.name}</option>)}
+          </select>{edit.installs > 0 && <small style={{ fontSize: 12, fontWeight: 400, opacity: .7 }}>از این رول گارانتی ثبت شده، قابل تغییر نیست</small>}</label>
           <label>Batch<input maxLength={32} value={edit.batch} dir="ltr" onChange={e => setEdit({ ...edit, batch: e.target.value })} /></label>
           <label>کد تأمین‌کننده<input maxLength={Math.max(3, edit.supplier.length)} value={edit.supplier} dir="ltr" onChange={e => setEdit({ ...edit, supplier: e.target.value.toUpperCase() })} /></label>
           <label>عرض (سانتی‌متر)<input type="number" min={1} max={1000} step="0.1" value={edit.widthCm ?? ""} dir="ltr"

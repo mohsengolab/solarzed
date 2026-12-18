@@ -5,6 +5,7 @@ import { managementFetch, fa } from "@/lib/api";
 import s from "./admin.module.css";
 import { errorText } from "./AdminKit";
 import { useCan } from "./RolesPanel";
+import { WarehouseRollsDialog } from "./WarehouseRollsDialog";
 
 type WarehouseRow = { id: number; name: string; address: string; archived: boolean; rolls: number };
 const EMPTY = { name: "", address: "", archived: false };
@@ -28,6 +29,8 @@ export function WarehousesPanel() {
   const [editId, setEditId] = useState<number | null>(null);
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState(false);
+  // The warehouse whose rolls (each ROLL NO) are shown.
+  const [open, setOpen] = useState<WarehouseRow | null>(null);
 
   const load = useCallback(() => {
     managementFetch<{ items: WarehouseRow[] }>("warehouses").then(r => setItems(r.items)).catch(e => setMsg(fa(errorText(e))));
@@ -75,13 +78,14 @@ export function WarehousesPanel() {
       </div>}
       <div className={s.card}>
         <table className={s.table}>
-          <thead><tr><th>انبار</th><th>آدرس</th><th>رول‌های موجود</th>{canEdit && <th>عملیات</th>}</tr></thead>
+          <thead><tr><th>انبار</th><th>آدرس</th><th>رول‌های موجود</th><th></th>{canEdit && <th>عملیات</th>}</tr></thead>
           <tbody>
             {items.map(w => (
               <tr key={w.id} style={w.archived ? { opacity: .55 } : undefined}>
                 <td><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><WarehouseIcon /> {w.name}</span>{w.archived && <small style={{ display: "block" }}>بایگانی</small>}</td>
                 <td>{w.address || "—"}</td>
                 <td>{w.rolls.toLocaleString("fa-IR")}</td>
+                <td><button type="button" className={s.ghost} onClick={() => setOpen(w)}>موجودی رول‌ها</button></td>
                 {canEdit && <td><div className={s.rowActions}>
                   <button type="button" className={`${s.ghost} ${s.iconBtn}`} title="ویرایش" aria-label={`ویرایش ${w.name}`}
                     onClick={() => { setEditId(w.id); setForm({ name: w.name, address: w.address, archived: w.archived }); setMsg(""); }}>
@@ -97,6 +101,7 @@ export function WarehousesPanel() {
         </table>
         {!items.length && <p className={s.empty}>هنوز انباری تعریف نشده است.</p>}
       </div>
+      {open && <WarehouseRollsDialog warehouse={open} onClose={() => setOpen(null)} />}
     </section>
   );
 }

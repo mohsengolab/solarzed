@@ -22,6 +22,7 @@ public class ManagementController(AppDbContext db) : ControllerBase
         var query = db.Products.AsNoTracking();
         if (Paging.Term(f.Q) is { } q) query = query.Where(p => p.Code.Contains(q) || p.Name.Contains(q) || p.Series.Contains(q) || p.Description.Contains(q));
         if (Paging.Term(f.Series) is { } series) query = query.Where(p => p.Series == series);
+        if (f.GroupId is { } groupId) query = query.Where(p => p.GroupId == groupId);
         if (!string.IsNullOrEmpty(f.Type) && Enum.TryParse<WarrantyType>(f.Type, true, out var t) && Enum.IsDefined(t)) query = query.Where(p => p.Type == t);
         if (f.Availability == "active") query = query.Where(p => !p.Archived);
         if (f.Availability == "archived") query = query.Where(p => p.Archived);
@@ -72,7 +73,7 @@ public class ManagementController(AppDbContext db) : ControllerBase
     public async Task<IActionResult> Create(ProductRequest req)
     {
         // The model name (letters, digits and hyphens, e.g. PC15); it also goes into every roll ID.
-        var error = Validate(req, requireType: true);
+        var error = Validate(req, requireType: true) ?? await ValidateGroup(req);
         if (error != null) return BadRequest(new { error });
         var code = req.Code!.Trim().ToUpperInvariant();
         // The model (code) identifies a product; the brand name may repeat across models.
@@ -93,7 +94,7 @@ public class ManagementController(AppDbContext db) : ControllerBase
     public async Task<IActionResult> Update(string code, ProductRequest req)
     {
         // Every field except the model (code) is editable. The type is fixed once rolls of the model exist.
-        var error = Validate(req, requireType: true);
+        var error = Validate(req, requireType: true) ?? await ValidateGroup(req);
         if (error != null) return BadRequest(new { error });
         var product = await db.Products.FindAsync(code);
         if (product == null) return NotFound();
@@ -153,21 +154,106 @@ public class ManagementController(AppDbContext db) : ControllerBase
         p.Archived = r.Archived; p.UpdatedAt = DateTime.UtcNow;
         p.ThicknessMil = r.ThicknessMil; p.Vlt = r.Vlt; p.Irr = r.Irr;
         p.Uv = r.Uv; p.Tser = r.Tser; p.WarrantyMonths = r.WarrantyMonths;
+        p.GroupId = r.GroupId;
         // An older client that does not send the mode leaves it as it is.
         if (r.WarrantyMode != null) p.WarrantyMode = Enum.Parse<WarrantyMode>(r.WarrantyMode, true);
     }
 
+    /// <summary>A model filed under a group must have the group's warranty type.</summary>
+    async Task<string?> ValidateGroup(ProductRequest r)
+    {
+        if (r.GroupId is not { } id) return null;
+        var group = await db.ProductGroups.AsNoTracking().FirstOrDefaultAsync(g => g.Id == id);
+        if (group == null) return "Choose a product group.";
+        return Enum.TryParse<WarrantyType>(r.Type, true, out var type) && type == group.Type ? null : "The product type must match its product group.";
+    }
+
+    // ── Product groups («گروه‌های محصول») ───────────────────────────────────
+
+    [HttpGet("product-groups"), Perm("products.view", "rolls.view", "reports.view")]
+    public async Task<IActionResult> ProductGroups(CancellationToken ct)
+    {
+        var counts = await db.Products.AsNoTracking().Where(p => p.GroupId != null).GroupBy(p => p.GroupId!.Value)
+            .Select(g => new { Id = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Count, ct);
+        var items = await db.ProductGroups.AsNoTracking().OrderBy(g => g.Archived).ThenBy(g => g.Type).ThenBy(g => g.Name).ToListAsync(ct);
+        return Ok(new { items = items.Select(g => new { g.Id, g.Name, Type = g.Type.ToString().ToLowerInvariant(), g.Description, g.Archived, Products = counts.GetValueOrDefault(g.Id) }) });
+    }
+
+    [HttpPost("product-groups"), Perm("products.edit")]
+    public async Task<IActionResult> CreateProductGroup(ProductGroupRequest req)
+    {
+        if (await ValidateProductGroup(req, null) is { } error) return BadRequest(new { error });
+        var g = new ProductGroup { Name = req.Name.Trim(), Type = Enum.Parse<WarrantyType>(req.Type!, true), Description = req.Description?.Trim() ?? "", Archived = req.Archived };
+        db.ProductGroups.Add(g);
+        await db.SaveChangesAsync();
+        AuditLog.Add(db, AuditLog.Actor(HttpContext?.User), "product", "group:" + g.Id, "created", AuditLog.Diff(("group", null, g.Name), ("type", null, g.Type)));
+        await db.SaveChangesAsync();
+        return Ok(new { g.Id });
+    }
+
+    [HttpPut("product-groups/{id:int}"), Perm("products.edit")]
+    public async Task<IActionResult> UpdateProductGroup(int id, ProductGroupRequest req)
+    {
+        var g = await db.ProductGroups.FindAsync(id);
+        if (g == null) return NotFound();
+        if (await ValidateProductGroup(req, id) is { } error) return BadRequest(new { error });
+        var type = Enum.Parse<WarrantyType>(req.Type!, true);
+        if (type != g.Type && await db.Products.AnyAsync(p => p.GroupId == id))
+            return Conflict(new { error = "This group has products, so its type cannot change." });
+        AuditLog.Add(db, AuditLog.Actor(HttpContext?.User), "product", "group:" + id, "updated", AuditLog.Diff(
+            ("group", g.Name, req.Name.Trim()), ("type", g.Type, type), ("archived", g.Archived, req.Archived)));
+        g.Name = req.Name.Trim(); g.Type = type; g.Description = req.Description?.Trim() ?? ""; g.Archived = req.Archived;
+        await db.SaveChangesAsync();
+        return Ok(new { g.Id });
+    }
+
+    [HttpDelete("product-groups/{id:int}"), Perm("products.edit")]
+    public async Task<IActionResult> DeleteProductGroup(int id)
+    {
+        var g = await db.ProductGroups.FindAsync(id);
+        if (g == null) return NotFound();
+        if (await db.Products.AnyAsync(p => p.GroupId == id))
+            return Conflict(new { error = "This group has products; move them to another group or archive the group." });
+        AuditLog.Add(db, AuditLog.Actor(HttpContext?.User), "product", "group:" + id, "deleted", AuditLog.Diff(("group", g.Name, null)));
+        db.ProductGroups.Remove(g);
+        await db.SaveChangesAsync();
+        return Ok(new { ok = true });
+    }
+
+    async Task<string?> ValidateProductGroup(ProductGroupRequest r, int? id)
+    {
+        var name = r.Name?.Trim() ?? "";
+        if (name.Length is < 1 or > 100) return "Group name is required (maximum 100 characters).";
+        if ((r.Description?.Length ?? 0) > 500) return "Series or description is too long.";
+        if (!Enum.TryParse<WarrantyType>(r.Type, true, out var type) || !Enum.IsDefined(type)) return "Invalid product type.";
+        if (await db.ProductGroups.AnyAsync(g => g.Name == name && g.Id != id)) return "A group with this name already exists.";
+        return null;
+    }
+
     // ── Warehouses ──────────────────────────────────────────────────────────
 
-    /// <summary>All warehouses with how many rolls are in each (rolls held by a user are not counted).</summary>
+    /// <summary>All warehouses with how many rolls are in stock in each (rolls held by a user or handed to a person are not counted).</summary>
     [HttpGet("warehouses"), Perm("warehouses.view", "rolls.view")]
     public async Task<IActionResult> Warehouses(CancellationToken ct)
     {
-        var counts = await db.Rolls.Where(r => r.WarehouseId != null && r.HolderUserId == null)
+        var counts = await RollService.InWarehouse(db)
             .GroupBy(r => r.WarehouseId!.Value).Select(g => new { Id = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Id, x => x.Count, ct);
         var items = await db.Warehouses.AsNoTracking().OrderBy(w => w.Archived).ThenBy(w => w.Name).ToListAsync(ct);
         return Ok(new { items = items.Select(w => new { w.Id, w.Name, w.Address, w.Archived, Rolls = counts.GetValueOrDefault(w.Id, 0) }) });
+    }
+
+    /// <summary>The rolls in stock in one warehouse, each with its ROLL NO, model and metres.</summary>
+    [HttpGet("warehouses/{id:int}/rolls"), Perm("warehouses.view", "rolls.view", "labels.view")]
+    public async Task<IActionResult> WarehouseRolls(int id, CancellationToken ct)
+    {
+        var rolls = await RollService.InWarehouse(db).Where(r => r.WarehouseId == id).OrderBy(r => r.ModelCode).ThenBy(r => r.Number)
+            .Select(r => new { r.Number, r.RollNo, r.ModelCode, r.Type, r.Batch, r.WidthCm, r.LengthM, r.ReceivedAt,
+                Qc = r.Qc.ToString().ToLower(), Status = r.Status.ToString().ToLower(),
+                Installs = db.WarrantyRegistrations.Count(w => w.RollId == r.Id),
+                Cards = db.BoxLabels.Count(b => b.RollId == r.Id) }).Take(2000).ToListAsync(ct);
+        var models = rolls.GroupBy(r => r.ModelCode).Select(g => new { model = g.Key, rolls = g.Count(), meters = g.Sum(r => r.LengthM ?? 0) }).ToList();
+        return Ok(new { items = rolls, models });
     }
 
     [HttpPost("warehouses"), Perm("warehouses.edit")]
@@ -255,6 +341,7 @@ public class ProductSearch
 {
     public string? Q { get; set; }
     public string? Series { get; set; }
+    public int? GroupId { get; set; }
     public string? Type { get; set; }
     public string? Availability { get; set; }
     public int Page { get; set; } = 1;
@@ -280,7 +367,8 @@ public class CustomerSearch
 }
 public record ProductRequest(string? Code, string Name, string? Type, string? Series, string? Description, bool Archived,
     decimal? ThicknessMil = null, int? Vlt = null, int? Irr = null, int? Uv = null, int? Tser = null,
-    int? WarrantyMonths = null, string? WarrantyMode = null);
+    int? WarrantyMonths = null, string? WarrantyMode = null, int? GroupId = null);
+public record ProductGroupRequest(string Name, string? Type, string? Description = null, bool Archived = false);
 public record ChangePasswordRequest(string Username, string CurrentPassword, string NewPassword);
 
 public record WarehouseRequest(string Name, string? Address = null, bool Archived = false);

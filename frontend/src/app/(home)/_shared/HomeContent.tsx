@@ -4,9 +4,10 @@ import Link from "next/link";
 import HomeMotion from "../HomeMotion";
 import UvRays from "../UvRays";
 import { makeT } from "@/lib/i18n";
+import "@/lib/i18n/tables";
 import { RememberLang } from "@/components/LanguageSwitch";
 import SiteHeader, { SiteFooter } from "./SiteHeader";
-import { LANDING, type LandingLang } from "./landingCopy";
+import { LANDING, landingDir, type LandingLang } from "./landingCopy";
 
 const organizationSchema = {
   "@context": "https://schema.org",
@@ -174,7 +175,7 @@ export default function HomeContent({ lang }: { lang: LandingLang }) {
               <ul className="feature-list">
                 {story.features.map((text, i) => <li key={text}><span>{String(i + 1).padStart(2, "0")}</span> {text}</li>)}
               </ul>
-              <Link className="text-link" href="/account">{story.dealer} <span>{lang === "en" ? "→" : "←"}</span></Link>
+              <Link className="text-link" href="/account">{story.dealer} <span>{landingDir(lang) === "ltr" ? "→" : "←"}</span></Link>
             </div>
           </div>
         </section>

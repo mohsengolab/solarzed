@@ -1,5 +1,6 @@
 "use client";
 
+import ProfilePhotos from "./ProfilePhotos";
 import { useCallback, useEffect, useMemo, useState, FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import VehicleCoverage, { byVehicle, VehicleTabs } from "@/components/VehicleCoverage";
@@ -23,7 +24,7 @@ import ClaimsSection from "./ClaimsSection";
 import InstallerSection, { toCars } from "./InstallerSection";
 import { Empty, ListToolbar, Pager, useListView } from "./ListTools";
 import RollCards from "./RollCards";
-import { warrantyTerm, LOCALES, formatStamp, type T } from "@/lib/i18n";
+import { warrantyTerm, LOCALES, dirOf, formatStamp, type T } from "@/lib/i18n";
 import { useLang, useT } from "@/lib/i18n/client";
 import styles from "../activate/activate.module.css";
 import own from "./account.module.css";
@@ -664,7 +665,7 @@ export default function AccountPage() {
 
         {view === "tickets" && <section>
           {openTicket ? <div className={own.thread}>
-            <button type="button" className={styles.linkButton} onClick={() => { setOpenTicket(null); setTicketMsg(""); }}>{lang === "en" ? "←" : "→"} {t("All tickets")}</button>
+            <button type="button" className={styles.linkButton} onClick={() => { setOpenTicket(null); setTicketMsg(""); }}>{dirOf(lang) === "ltr" ? "←" : "→"} {t("All tickets")}</button>
             <div className={own.threadHead}>
               <div><h2>{openTicket.subject}</h2><small><code dir="ltr">{openTicket.code}</code> · {t(openTicket.department === "sales" ? "Sales" : "Support")} · {t("opened {date}", { date: stamp(openTicket.createdAt) })}</small></div>
               <span className={`${own.status} ${own[`t_${openTicket.status}`]}`}>{t(TICKET_STATUS[openTicket.status as keyof typeof TICKET_STATUS] ?? openTicket.status)}</span>
@@ -744,6 +745,8 @@ export default function AccountPage() {
                 <label>{t("Email")}<input type="email" dir="ltr" maxLength={254} autoComplete="email" placeholder="you@example.com" value={profile.contactEmail} onChange={e => setProfile({ ...profile, contactEmail: e.target.value })} /></label>
               </div>
               <label>{t("Address")}<input maxLength={500} autoComplete="street-address" placeholder={t("Street, building, unit…")} value={profile.address} onChange={e => setProfile({ ...profile, address: e.target.value })} /></label>
+              {/* Profile picture, and up to two optional photos of the shop / workshop (seen by Solarzed in Partners). */}
+              <ProfilePhotos />
               <div className={own.field}>
                 <span>{t("Location on the map")}</span>
                 <LocationPicker value={profile.location} country={profile.country} onChange={location => setProfile(p => ({ ...p, location }))} />

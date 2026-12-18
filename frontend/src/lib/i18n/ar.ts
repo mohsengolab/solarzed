@@ -923,5 +923,18 @@ const ar: Record<string, string> = {
   "Sent back and not fixed": "مُعاد ولم يُصحَّح",
   "Sent back and not fixed with new photos within {d} days: another {n} points": "المُعاد الذي لم يُصحَّح بصور جديدة خلال {d} يومًا: {n} نقاط إضافية",
   "Late registration: registered more than {d} days after the installation date: {n} points": "التسجيل المتأخر: بعد أكثر من {d} أيام من تاريخ التركيب: {n} نقاط",
+  // Profile and shop photos
+  "Profile picture": "صورة الملف الشخصي",
+  "Shop photo": "صورة المتجر",
+  "Shop photos (optional, up to 2)": "صور المتجر (اختياري، حتى صورتين)",
+  "Add photo": "إضافة صورة",
+  "Change": "تغيير",
+  "Remove": "حذف",
+  "Remove this photo?": "هل تريد حذف هذه الصورة؟",
+  "Something went wrong. Try again.": "حدث خطأ. حاول مرة أخرى.",
+  "Shown to the team when they review your account.": "يظهر لفريق Solarzed عند مراجعة حسابك.",
+  "You can add at most 2 shop photos. Remove one first.": "يمكنك إضافة صورتين للمتجر كحد أقصى. احذف واحدة أولاً.",
+  "Choose one photo.": "اختر صورة واحدة.",
+  "Photo not found.": "الصورة غير موجودة.",
 };
 export default ar;

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { portalReturns, type InstallerReturn, type InstallerScore } from "@/lib/api";
-import { formatDate } from "@/lib/i18n";
+import { formatDate, LOCALES } from "@/lib/i18n";
 import { useLang, useT } from "@/lib/i18n/client";
 import own from "./account.module.css";
 import css from "./returns.module.css";
@@ -38,7 +38,7 @@ export default function ReturnsSection() {
     {score && <div className={css.score}>
       <div className={css.points} data-tier={score.tier}>
         <small>{t("Your score")}</small>
-        <b>{score.points.toLocaleString(lang === "en" ? "en-US" : lang === "fa" ? "fa-IR" : "ar-EG")}</b>
+        <b>{score.points.toLocaleString(LOCALES[lang])}</b>
         <span>{t(TIER_NAMES[score.tier as keyof typeof TIER_NAMES] ?? score.tier)}</span>
       </div>
       <dl className={css.facts}>

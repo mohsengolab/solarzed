@@ -9,12 +9,18 @@ import s from "./admin.module.css";
 import own from "./partners.module.css";
 import { errorText as message, FilterBar, countActive, downloadExcel } from "./AdminKit";
 import { useCan } from "./RolesPanel";
-import { formatPhone } from "@/lib/countries";
+import { formatPhone, countries } from "@/lib/countries";
+import { PartnerDetailDialog } from "./PartnerDetailDialog";
 
 const date = (v: string | null) => v ? new Date(v).toLocaleDateString(FA_DATE, IRAN_TZ) : "—";
 const STATUS_FA: Record<PartnerRow["status"], string> = { pending: "در انتظار تأیید", approved: "تأییدشده", suspended: "تعلیق" };
 const KIND_FA = Object.fromEntries(PHOTO_KINDS.map(k => [k.kind, k.label])) as Record<string, string>;
-const EMPTY = { phone: "", shopName: "", firstName: "", lastName: "", country: "ایران", city: "" };
+const EMPTY = { phone: "", shopName: "", firstName: "", lastName: "", country: "ایران", city: "", address: "", email: "" };
+/** Country names in Persian for the add-partner dropdown (Iran first). */
+const COUNTRY_NAMES = (() => {
+  const names = countries().map(c => c.names.fa).filter(Boolean);
+  return ["ایران", ...[...new Set(names)].filter(x => x !== "ایران").sort((a, b) => a.localeCompare(b, "fa"))];
+})();
 /** Filters applied on the loaded list (the API returns up to 500 partners). */
 const P_FILTERS = { country: "", city: "", activity: "", appliedFrom: "", appliedTo: "", lastFrom: "", lastTo: "", sort: "" };
 const day = (v: string | null) => v ? v.slice(0, 10) : "";
@@ -33,6 +39,7 @@ export function PartnersPanel({ onReview }: { onReview: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [pf, setPf] = useState(P_FILTERS);
+  const [detail, setDetail] = useState<number | null>(null);
   const setP = (k: keyof typeof P_FILTERS) => (e: { target: { value: string } }) => setPf(p => ({ ...p, [k]: e.target.value, ...(k === "country" ? { city: "" } : {}) }));
 
   const countries = useMemo(() => distinct(rows.map(r => r.country)), [rows]);
@@ -53,15 +60,18 @@ export function PartnersPanel({ onReview }: { onReview: () => void }) {
       last: (a, b) => day(b.lastInstall).localeCompare(day(a.lastInstall)),
       applied: (a, b) => day(b.appliedAt).localeCompare(day(a.appliedAt)),
       name: (a, b) => (a.shopName ?? "").localeCompare(b.shopName ?? "", "fa"),
+      rank: (a, b) => (a.rank || 1e9) - (b.rank || 1e9),
+      perMonth: (a, b) => b.perMonth - a.perMonth,
+      returns: (a, b) => b.returns - a.returns,
     };
     return pf.sort && by[pf.sort] ? [...list].sort(by[pf.sort]) : list;
   }, [rows, pf]);
 
   function exportExcel() {
     downloadExcel("partners", shown.map(p => ({ ...p, status: STATUS_FA[p.status], name: [p.firstName, p.lastName].filter(Boolean).join(" "),
-      active: p.active ? "بله" : "خیر", appliedAt: date(p.appliedAt), reviewedAt: date(p.reviewedAt), lastInstall: date(p.lastInstall) })), [
-      ["shopName", "فروشگاه / کارگاه"], ["name", "نام و نام خانوادگی"], ["phone", "موبایل"], ["country", "کشور"], ["city", "شهر"],
-      ["status", "وضعیت همکاری"], ["active", "حساب فعال"], ["warranties", "گارانتی ثبت‌شده"], ["pendingReview", "منتظر کانتر"],
+      active: p.active ? "بله" : "خیر", joinedAt: date(p.joinedAt), appliedAt: date(p.appliedAt), reviewedAt: date(p.reviewedAt), lastInstall: date(p.lastInstall) })), [
+      ["shopName", "فروشگاه / کارگاه"], ["rank", "رتبه"], ["joinedAt", "تاریخ عضویت"], ["returns", "مرجوعی"], ["perMonth", "میانگین نصب در ماه"], ["name", "نام و نام خانوادگی"], ["phone", "موبایل"], ["country", "کشور"], ["city", "شهر"],
+      ["status", "وضعیت همکاری"], ["active", "حساب فعال"], ["warranties", "گارانتی ثبت‌شده"],
       ["rejected", "برگشتی"], ["cartons", "کارتن نزد همکار"], ["appliedAt", "تاریخ درخواست"], ["reviewedAt", "تاریخ بررسی"], ["lastInstall", "آخرین نصب"],
     ]);
   }
@@ -116,8 +126,13 @@ export function PartnersPanel({ onReview }: { onReview: () => void }) {
         <label>نام فروشگاه / کارگاه<input required maxLength={200} value={form.shopName} onChange={e => setForm({ ...form, shopName: e.target.value })} /></label>
         <label>نام<input maxLength={100} value={form.firstName} onChange={e => setForm({ ...form, firstName: e.target.value })} /></label>
         <label>نام خانوادگی<input maxLength={100} value={form.lastName} onChange={e => setForm({ ...form, lastName: e.target.value })} /></label>
-        <label>کشور<input maxLength={100} value={form.country} onChange={e => setForm({ ...form, country: e.target.value })} /></label>
+        <label>کشور<select value={form.country} onChange={e => setForm({ ...form, country: e.target.value })}>
+          {!COUNTRY_NAMES.includes(form.country) && form.country && <option value={form.country}>{form.country}</option>}
+          {COUNTRY_NAMES.map(c => <option key={c} value={c}>{c}</option>)}
+        </select></label>
         <label>شهر<input maxLength={100} value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} /></label>
+        <label>ایمیل<input type="email" dir="ltr" maxLength={254} placeholder="name@example.com" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></label>
+        <label>آدرس<input maxLength={500} value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} /></label>
       </div>
       <div className={s.filters}><button className={s.btnPrimary} disabled={busy}>{busy ? "در حال ذخیره…" : "ثبت و تأیید همکار"}</button></div>
     </form>}
@@ -133,6 +148,7 @@ export function PartnersPanel({ onReview }: { onReview: () => void }) {
       <label>مرتب‌سازی<select value={pf.sort} onChange={setP("sort")}>
         <option value="">پیش‌فرض (درخواست‌های جدید)</option><option value="warranties">بیشترین گارانتی</option><option value="cartons">بیشترین کارتن</option>
         <option value="last">آخرین نصب</option><option value="applied">جدیدترین عضویت</option><option value="name">نام فروشگاه</option>
+        <option value="rank">رتبه</option><option value="perMonth">بیشترین نصب در ماه</option><option value="returns">بیشترین مرجوعی</option>
       </select></label>
       <label>عضویت از<input type="date" value={pf.appliedFrom} onChange={setP("appliedFrom")} /></label>
       <label>عضویت تا<input type="date" value={pf.appliedTo} onChange={setP("appliedTo")} /></label>
@@ -145,15 +161,18 @@ export function PartnersPanel({ onReview }: { onReview: () => void }) {
     </div>
     {msg && <p role="status">{msg}</p>}
     <div className={s.card}><table className={s.table}><thead><tr>
-      <th>فروشگاه</th><th>موبایل</th><th>شهر / کشور</th><th>وضعیت</th><th>گارانتی ثبت‌شده</th><th>منتظر کانتر</th><th>کارتن نزد همکار</th><th>آخرین نصب</th><th>عملیات</th>
+      <th>فروشگاه</th><th>رتبه</th><th>تاریخ عضویت</th><th>مرجوعی</th><th>نصب در ماه</th><th>موبایل</th><th>شهر / کشور</th><th>وضعیت</th><th>گارانتی ثبت‌شده</th><th>کارتن نزد همکار</th><th>آخرین نصب</th><th>عملیات</th>
     </tr></thead><tbody>
       {shown.map(p => <tr key={p.id}>
-        <td><b>{p.shopName ?? "—"}</b>{(p.firstName || p.lastName) && <small className={own.sub}>{[p.firstName, p.lastName].filter(Boolean).join(" ")}</small>}</td>
+        <td><button type="button" className={own.nameButton} title="اطلاعات کامل همکار" onClick={() => setDetail(p.id)}><b>{p.shopName ?? "—"}</b></button>{(p.firstName || p.lastName) && <small className={own.sub}>{[p.firstName, p.lastName].filter(Boolean).join(" ")}</small>}</td>
+        <td>{p.rank ? fa(String(p.rank)) : "—"}</td>
+        <td>{date(p.joinedAt)}</td>
+        <td>{p.returns > 0 ? <b style={{ color: "var(--sz-red)" }}>{fa(String(p.returns))}</b> : fa("0")}</td>
+        <td title="میانگین نصب در هر ماه از زمان عضویت">{fa(String(p.perMonth))}</td>
         <td dir="ltr">{formatPhone(p.phone)}</td>
         <td>{[p.city, p.country].filter(Boolean).join("، ") || "—"}</td>
         <td><span className={s.badge} data-tone={p.status === "suspended" ? "rejected" : p.status}>{STATUS_FA[p.status]}</span>{p.status === "pending" && p.appliedAt && <small className={own.sub}>درخواست: {date(p.appliedAt)}</small>}</td>
         <td>{fa(String(p.warranties))}{p.rejected > 0 && <small className={own.sub}>{fa(String(p.rejected))} برگشتی</small>}</td>
-        <td>{p.pendingReview > 0 ? <button type="button" className={s.ghost} onClick={onReview}>{fa(String(p.pendingReview))} مورد</button> : "—"}</td>
         <td>{fa(String(p.cartons))}</td>
         <td>{date(p.lastInstall)}</td>
         <td className={own.actions}>{canEdit && <>
@@ -165,6 +184,7 @@ export function PartnersPanel({ onReview }: { onReview: () => void }) {
     </tbody></table>
       {shown.length === 0 && <p className={s.empty}>{status || q || countActive(pf) ? "همکاری با این فیلتر یافت نشد." : "هنوز همکاری ثبت نشده است. همکاران از صفحه «حساب من» در سایت درخواست می‌دهند یا اینجا اضافه می‌شوند."}</p>}
     </div>
+    {detail != null && <PartnerDetailDialog id={detail} onClose={() => setDetail(null)} />}
   </section>;
 }
 

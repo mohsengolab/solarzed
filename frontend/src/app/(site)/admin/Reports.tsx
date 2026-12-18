@@ -156,7 +156,7 @@ export function ReportWarranties() {
           <SortTh column="code" label="کد" {...sortProps} /><SortTh column="status" label="وضعیت" {...sortProps} /><SortTh column="type" label="نوع" {...sortProps} />
           <SortTh column="owner" label="مالک" {...sortProps} /><th>موبایل</th><SortTh column="make" label="خودرو" {...sortProps} /><th>پلاک</th>
           <th>ROLL NO</th><SortTh column="installer" label="نصاب" {...sortProps} /><SortTh column="installed" label="نصب" {...sortProps} />
-          <SortTh column="filmEnds" label="پایان فیلم" {...sortProps} /><SortTh column="createdAt" label="ثبت" {...sortProps} />
+          <SortTh column="filmEnds" label="پایان گارانتی" {...sortProps} /><SortTh column="createdAt" label="ثبت" {...sortProps} />
         </tr></thead><tbody>
           {list.items.map(w => <tr key={w.code}>
             <td><code dir="ltr">{w.code}</code></td>

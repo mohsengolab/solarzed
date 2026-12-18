@@ -24,3 +24,5 @@
 @media (max-width: 700px) {
   .facts { grid-template-columns: max-content 1fr; }
 }
+.nameButton { font: inherit; color: var(--sz-teal); background: none; border: 0; padding: 0; cursor: pointer; text-align: start; }
+.nameButton:hover { text-decoration: underline; }

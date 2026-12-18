@@ -20,6 +20,17 @@
   box-shadow: 0 24px 60px rgba(0,0,0,0.5);
 }
 
+/* The logo sits centred on a navy plate the colour of its own artwork, in day and night mode. */
+.loginCard img.loginLogo,
+html[data-theme="light"] .loginCard img.loginLogo {
+  align-self: center;
+  width: 220px;
+  height: auto;
+  box-sizing: content-box;
+  padding: 14px 22px;
+  background: var(--sz-navy, #0b1d3a);
+  border-radius: 12px;
+}
 .loginCard h1 { font-size: 22px; font-weight: 800; color: var(--sz-fg); }
 .loginCard p  { font-size: 14px; color: var(--sz-fg-3); line-height: 1.6; }
 .loginCard label { font-size: 13px; font-weight: 600; color: var(--sz-fg-2); display: flex; flex-direction: column; gap: 6px; }
@@ -352,13 +363,16 @@
 /* Many-column tables: tighter cells so they fit the card on a normal screen. */
 .tableCompact th { padding: 0 8px 12px; }
 .tableCompact td { padding: 10px 8px; }
-/* Rolls list: on a narrow card, drop the secondary columns (type, dimensions, installs,
-   received date — columns 6, 8, 11, 12) so the table fits without scrolling sideways. */
 .rollsCard { container-type: inline-size; }
 /* «مدیر» does not see roll IDs: hide the QR and roll ID columns (2 and 3). */
 .noCodes :is(th, td):is(:nth-child(2), :nth-child(3)) { display: none; }
+/* Every column stays visible at normal zoom: secondary details sit under the main value in the same cell,
+   the Serial Number wraps at its dashes and the card scrolls sideways only as a last resort. */
+.rollsCard { overflow-x: auto; }
+.rollsCard .table td:nth-child(3) code { font-size: 11px; overflow-wrap: anywhere; }
 @container (max-width: 980px) {
-  .rollsCard .table :is(th, td):is(:nth-child(6), :nth-child(8), :nth-child(11), :nth-child(12)) { display: none; }
+  .rollsCard .table { font-size: 12px; }
+  .rollsCard .table :is(th, td) { padding-inline: 5px; }
 }
 /* Phone width: each roll becomes a small card (rows wrap) instead of a table row. */
 @container (max-width: 640px) {

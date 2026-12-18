@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { type InstallerWarranty } from "@/lib/api";
-import { formatDate } from "@/lib/i18n";
+import { formatDate, dirOf } from "@/lib/i18n";
 import { useLang, useT } from "@/lib/i18n/client";
 import { downloadXlsx } from "@/lib/xlsx";
 import { AREA_LABELS } from "../activate/CarWindows";
@@ -245,7 +245,7 @@ export default function ReportSection({ rows = [] }: { rows: InstallerWarranty[]
             style={{
               width: "100%",
               borderCollapse: "collapse",
-              textAlign: lang === "fa" || lang === "ar" ? "right" : "left",
+              textAlign: dirOf(lang) === "rtl" ? "right" : "left",
               fontSize: 14,
             }}
           >

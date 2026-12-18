@@ -17,7 +17,7 @@ export default function GoldCard({ card }: { card: WarrantyCard }) {
     <header className={css.head}>
       <span className={css.brand}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/assets/solarzed-original.png" alt="SOLARZED" width={160} height={32} />
+        <img src="/assets/solarzed-logo-onwhite.png" alt="SOLARZED" width={160} height={32} />
       </span>
       <span className={css.badge}>{t(STATUS[card.status])}</span>
     </header>

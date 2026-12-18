@@ -1,3 +1,4 @@
+import { tableOf } from "@/lib/i18n/tables";
 import type { Metadata, Viewport } from "next";
 import LegacyHead from "./_shared/LegacyHead";
 import SiteControls from "@/components/SiteControls";
@@ -64,7 +65,7 @@ export default async function HomeLayout({ children }: { children: React.ReactNo
   return (
     <html data-scroll-behavior="smooth" lang={lang} dir={dirOf(lang)} suppressHydrationWarning>
       <LegacyHead />
-      <body><LangProvider lang={lang}><SiteControls />{children}</LangProvider></body>
+      <body><LangProvider lang={lang} table={tableOf(lang)}><SiteControls />{children}</LangProvider></body>
     </html>
   );
 }

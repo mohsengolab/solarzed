@@ -18,6 +18,15 @@ public static class RollService
     public const decimal FinishedBelowM = 0.8m;
     public const int MaxInstallsLimit = 1000;
 
+    /// <summary>
+    /// Rolls physically in a warehouse: not void or finished, not held by a system user and whose carton was not handed
+    /// to a representative or installer. Used for warehouse stock everywhere (انبارها, دارندگان رول).
+    /// </summary>
+    public static IQueryable<Roll> InWarehouse(AppDbContext db) =>
+        db.Rolls.AsNoTracking().Where(r => r.WarehouseId != null && r.HolderUserId == null
+            && r.Status != RollStatus.Void && r.Status != RollStatus.Consumed
+            && !db.BoxLabels.Any(b => b.RollId == r.Id && (b.Holder != null || b.HolderPhone != null)));
+
     public static string? SupplierCode(string? raw)
     {
         var value = raw?.Trim() ?? "";

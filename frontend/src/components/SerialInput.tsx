@@ -37,7 +37,9 @@ export default function SerialInput({ value, onChange, label, max = 200, lang }:
   { value: string[]; onChange: (next: string[]) => void; label: string; max?: number; lang?: "fa" | "en" | "ar" }) {
   // The page language by default (the admin panel provides Persian).
   const pageLang = useLang();
-  const t = TEXT[lang ?? pageLang];
+  const want = lang ?? pageLang;
+  // Its own short texts exist in English, Persian and Arabic; other languages read the English ones.
+  const t = want === "fa" || want === "ar" ? TEXT[want] : TEXT.en;
   const [text, setText] = useState("");
   const [note, setNote] = useState<{ error: boolean; text: string } | null>(null);
   const file = useRef<HTMLInputElement>(null);

@@ -1,9 +1,28 @@
-/** Landing-page copy. English lives at "/", Persian at "/fa" and Arabic at "/ar". */
-export const LANDING_LANGS = ["en", "fa", "ar"] as const;
-export type LandingLang = (typeof LANDING_LANGS)[number];
+import { LANGS, dirOf, type Lang } from "@/lib/i18n";
+import zh from "./landing/zh";
+import zhTW from "./landing/zhTW";
+import de from "./landing/de";
+import pt from "./landing/pt";
+import es from "./landing/es";
+import fr from "./landing/fr";
+import it from "./landing/it";
+import hi from "./landing/hi";
+import ru from "./landing/ru";
+import ko from "./landing/ko";
+import ja from "./landing/ja";
+import th from "./landing/th";
+import tr from "./landing/tr";
+import nl from "./landing/nl";
+import vi from "./landing/vi";
+import id from "./landing/id";
+import he from "./landing/he";
+
+/** Landing-page copy. English lives at "/", every other language at "/{code}" (e.g. /fa, /de, /zh-tw). */
+export const LANDING_LANGS = LANGS;
+export type LandingLang = Lang;
 export const isLandingLang = (value: string): value is LandingLang => (LANDING_LANGS as readonly string[]).includes(value);
 export const landingHref = (lang: LandingLang) => (lang === "en" ? "/" : `/${lang}`);
-export const landingDir = (lang: LandingLang) => (lang === "en" ? "ltr" : "rtl");
+export const landingDir = (lang: LandingLang) => dirOf(lang);
 
 type Stat = [value: string, label: string];
 type Fact = [value: string, label: string, text: string];
@@ -277,4 +296,6 @@ const ar: LandingCopy = {
   },
 };
 
-export const LANDING: Record<LandingLang, LandingCopy> = { en, fa, ar };
+export const LANDING: Record<LandingLang, LandingCopy> = {
+  en, fa, ar, zh, "zh-tw": zhTW, de, pt, es, fr, it, hi, ru, ko, ja, th, tr, nl, vi, id, he,
+};
