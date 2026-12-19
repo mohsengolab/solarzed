@@ -9,18 +9,17 @@ import s from "./admin.module.css";
 import own from "./partners.module.css";
 import { errorText as message, FilterBar, countActive, downloadExcel } from "./AdminKit";
 import { useCan } from "./RolesPanel";
-import { formatPhone, countries } from "@/lib/countries";
+import { formatPhone, findCountry, isValidMobile, toE164 } from "@/lib/countries";
+import type { CountryCode } from "libphonenumber-js/mobile";
+import PhoneInput from "@/components/PhoneInput";
+import CountrySelect from "@/components/CountrySelect";
+import pick from "@/components/CountrySelect.module.css";
 import { PartnerDetailDialog } from "./PartnerDetailDialog";
 
 const date = (v: string | null) => v ? new Date(v).toLocaleDateString(FA_DATE, IRAN_TZ) : "—";
 const STATUS_FA: Record<PartnerRow["status"], string> = { pending: "در انتظار تأیید", approved: "تأییدشده", suspended: "تعلیق" };
 const KIND_FA = Object.fromEntries(PHOTO_KINDS.map(k => [k.kind, k.label])) as Record<string, string>;
-const EMPTY = { phone: "", shopName: "", firstName: "", lastName: "", country: "ایران", city: "", address: "", email: "" };
-/** Country names in Persian for the add-partner dropdown (Iran first). */
-const COUNTRY_NAMES = (() => {
-  const names = countries().map(c => c.names.fa).filter(Boolean);
-  return ["ایران", ...[...new Set(names)].filter(x => x !== "ایران").sort((a, b) => a.localeCompare(b, "fa"))];
-})();
+const EMPTY = { phone: "", shopName: "", firstName: "", lastName: "", country: "", city: "", address: "", email: "" };
 /** Filters applied on the loaded list (the API returns up to 500 partners). */
 const P_FILTERS = { country: "", city: "", activity: "", appliedFrom: "", appliedTo: "", lastFrom: "", lastTo: "", sort: "" };
 const day = (v: string | null) => v ? v.slice(0, 10) : "";
@@ -36,6 +35,8 @@ export function PartnersPanel({ onReview }: { onReview: () => void }) {
   const [q, setQ] = useState("");
   const [form, setForm] = useState(EMPTY);
   const [adding, setAdding] = useState(false);
+  const [phoneCountry, setPhoneCountry] = useState<CountryCode>("IR");
+  const [countryCode, setCountryCode] = useState<CountryCode>("IR");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [pf, setPf] = useState(P_FILTERS);
@@ -89,8 +90,12 @@ export function PartnersPanel({ onReview }: { onReview: () => void }) {
   }, [load]);
 
   async function add(e: FormEvent) {
-    e.preventDefault(); setBusy(true); setMsg("");
-    try { await adminAddPartner(form); setForm(EMPTY); setAdding(false); setMsg("همکار ثبت و تأیید شد. با همین موبایل وارد سایت می‌شود."); await load(); }
+    e.preventDefault();
+    if (!isValidMobile(form.phone, phoneCountry)) { setMsg("شمارهٔ موبایل برای کشور انتخاب‌شده درست نیست."); return; }
+    setBusy(true); setMsg("");
+    try {
+      await adminAddPartner({ ...form, phone: toE164(form.phone, phoneCountry), country: findCountry(countryCode)?.names.fa ?? countryCode });
+      setForm(EMPTY); setPhoneCountry("IR"); setCountryCode("IR"); setAdding(false); setMsg("همکار ثبت و تأیید شد. با همین موبایل وارد سایت می‌شود."); await load(); }
     catch (e) { setMsg(message(e)); } finally { setBusy(false); }
   }
 
@@ -122,14 +127,12 @@ export function PartnersPanel({ onReview }: { onReview: () => void }) {
     {adding && canEdit && <form className={`${s.card} ${s.adminForm}`} onSubmit={add}>
       <h2>افزودن همکار</h2>
       <div className={s.row2}>
-        <label>موبایل<input required dir="ltr" type="tel" inputMode="tel" maxLength={20} placeholder="+98 912 345 6789" title="شماره با کد کشور، مثلاً +98 یا +971" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></label>
+        <PhoneInput label="موبایل" country={phoneCountry} value={form.phone} onChange={v => setForm({ ...form, phone: v })}
+          onCountry={code => { setPhoneCountry(code); setCountryCode(code); }} />
         <label>نام فروشگاه / کارگاه<input required maxLength={200} value={form.shopName} onChange={e => setForm({ ...form, shopName: e.target.value })} /></label>
         <label>نام<input maxLength={100} value={form.firstName} onChange={e => setForm({ ...form, firstName: e.target.value })} /></label>
         <label>نام خانوادگی<input maxLength={100} value={form.lastName} onChange={e => setForm({ ...form, lastName: e.target.value })} /></label>
-        <label>کشور<select value={form.country} onChange={e => setForm({ ...form, country: e.target.value })}>
-          {!COUNTRY_NAMES.includes(form.country) && form.country && <option value={form.country}>{form.country}</option>}
-          {COUNTRY_NAMES.map(c => <option key={c} value={c}>{c}</option>)}
-        </select></label>
+        <div className={pick.field}><span>کشور</span><CountrySelect value={countryCode} onChange={setCountryCode} label="کشور" /></div>
         <label>شهر<input maxLength={100} value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} /></label>
         <label>ایمیل<input type="email" dir="ltr" maxLength={254} placeholder="name@example.com" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></label>
         <label>آدرس<input maxLength={500} value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} /></label>
