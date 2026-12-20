@@ -23,14 +23,14 @@ test("warranty claim workflow and change log through the admin interface", async
   await page.locator("#pw").fill("local-browser-tests-only");
   await page.locator("form button[type=submit]").click();
 
-  await page.getByRole("button", { name: "ادعاها", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "ادعاهای گارانتی" })).toBeVisible();
-  await page.getByRole("button", { name: "ادعای جدید" }).click();
+  await page.getByRole("button", { name: "درخواست‌های گارانتی", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "درخواست‌های گارانتی" })).toBeVisible();
+  await page.getByRole("button", { name: "درخواست گارانتی جدید" }).click();
   await page.getByLabel("کد گارانتی").fill(code);
   await page.getByLabel("شرح مشکل (حداقل ۱۰ نویسه)").fill("Bubbles along the rear window edge after two months.");
   await page.getByRole("button", { name: "ثبت و صدور شماره پیگیری" }).click();
 
-  const dialog = page.getByRole("dialog", { name: "پرونده ادعا" });
+  const dialog = page.getByRole("dialog", { name: "پرونده درخواست گارانتی" });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText(code);
   await expect(dialog).toContainText("QA Installer");
@@ -75,17 +75,17 @@ test("warranty claim workflow and change log through the admin interface", async
   const wDialog = page.getByRole("dialog", { name: "تصمیم گارانتی" });
   await wDialog.getByRole("button", { name: "ذخیره تصمیم" }).click();
   await page.getByRole("row").filter({ hasText: code }).click();
-  await expect(wDialog).toContainText("ادعاهای این گارانتی");
+  await expect(wDialog).toContainText("درخواست‌های این گارانتی");
   await expect(wDialog).toContainText("تصمیم گارانتی");
   await expect(wDialog.getByRole("row")).toHaveCount(2);
   await wDialog.getByRole("button", { name: "بستن" }).click();
 
   await page.getByRole("button", { name: "سابقه تغییرات", exact: true }).click();
   await page.getByRole("search").getByLabel("جستجو").fill(code);
-  await expect(page.getByRole("row").filter({ hasText: "ثبت ادعا" })).toHaveCount(1);
+  await expect(page.getByRole("row").filter({ hasText: "ثبت درخواست گارانتی" })).toHaveCount(1);
   await expect(page.getByRole("row").filter({ hasText: "ثبت فرم عمومی" })).toHaveCount(1);
 
   await page.getByRole("button", { name: "نمای کلی", exact: true }).click();
-  await expect(page.getByText("ادعاهای باز")).toBeVisible();
+  await expect(page.getByText("درخواست‌های گارانتی باز")).toBeVisible();
   expect(errors).toEqual([]);
 });

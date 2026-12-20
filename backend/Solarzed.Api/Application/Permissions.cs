@@ -37,9 +37,9 @@ public static class Permissions
         new("partners", "همکاران", [
             new("partners.view", "دیدن همکاران"),
             new("partners.edit", "افزودن همکار و تغییر وضعیت")]),
-        new("claims", "ادعاها", [
-            new("claims.view", "دیدن ادعاها"),
-            new("claims.edit", "ثبت و پیگیری ادعا")]),
+        new("claims", "درخواست‌های گارانتی", [
+            new("claims.view", "دیدن درخواست‌های گارانتی"),
+            new("claims.edit", "ثبت و پیگیری درخواست گارانتی")]),
         new("tickets", "تیکت‌ها", [
             new("tickets.view", "دیدن تیکت‌ها"),
             new("tickets.edit", "پاسخ، بستن و بازکردن تیکت")]),

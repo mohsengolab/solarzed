@@ -1,10 +1,10 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { managementFetch, FA_DATE, IRAN_TZ, type Paged } from "@/lib/api";
+import { managementFetch, type Paged } from "@/lib/api";
 import s from "./admin.module.css";
 import { backdropProps } from "@/components/backdrop";
-import { usePaged, SortTh, Pager, FilterBar, countActive, errorText } from "./AdminKit";
+import { usePaged, SortTh, Pager, FilterBar, countActive, useAdminFmt } from "./AdminKit";
 import { useCan } from "./RolesPanel";
 import { ClaimPhotos } from "./PartnersPanels";
 import { formatPhone } from "@/lib/countries";
@@ -12,43 +12,35 @@ import { formatPhone } from "@/lib/countries";
 // ── Labels (policy §4–§6) ─────────────────────────────────────────────────────
 
 export const STAGES: Record<string, string> = {
-  received: "۱ · دریافت درخواست", initialReview: "۲ · بررسی اولیه", technicalAssessment: "۳ · تشخیص فنی",
-  decided: "۴ · تصمیم و راهکار", closed: "۵ · اجرا و بستن پرونده",
+  received: "1 · Request received", initialReview: "2 · Initial review", technicalAssessment: "3 · Technical assessment",
+  decided: "4 · Decision & remedy", closed: "5 · Execution & close",
 };
 const CAUSES: Record<string, string> = {
-  undetermined: "هنوز مشخص نشده", film: "خود فیلم", installation: "اجرای نصب", vehicle: "شیشه / قطعات خودرو", external: "عامل خارجی (ضربه، مواد شیمیایی…)",
+  undetermined: "Undetermined", film: "Film defect", installation: "Installation workmanship", vehicle: "Glass / vehicle parts", external: "External factor (impact, chemicals…)",
 };
-const DECISIONS: Record<string, string> = { none: "بدون تصمیم", needsMoreReview: "نیازمند بررسی بیشتر", accepted: "پذیرفته", rejected: "رد با دلیل مستند" };
+const DECISIONS: Record<string, string> = { none: "No decision", needsMoreReview: "Needs more review", accepted: "Accepted", rejected: "Rejected with reason" };
 const REMEDIES: Record<string, string> = {
-  none: "—", fixInstallation: "اصلاح نصب / رفع نقص", replaceFilm: "تعویض بخش معیوب یا نصب مجدد فیلم",
-  replaceProduct: "تعویض محصول هم‌سطح", refund: "بازپرداخت / راهکار قانونی دیگر", other: "سایر (در یادداشت)",
+  none: "—", fixInstallation: "Fix installation / defect", replaceFilm: "Replace defective section or reinstall film",
+  replaceProduct: "Replace with equivalent product", refund: "Refund / other legal remedy", other: "Other (in note)",
 };
-const CHANNELS: Record<string, string> = { phone: "تلفن", installer: "مرکز نصب", website: "سایت / لینک گارانتی", email: "ایمیل", inPerson: "حضوری" };
-const LATE: Record<string, string> = { acknowledge: "تأیید دریافت", initialReview: "بررسی اولیه", decision: "تصمیم فنی" };
+const CHANNELS: Record<string, string> = { phone: "Phone", installer: "Installation center", website: "Website / warranty link", email: "Email", inPerson: "In person" };
+const LATE: Record<string, string> = { acknowledge: "Acknowledgement", initialReview: "Initial review", decision: "Technical decision" };
 
-const ENTITY: Record<string, string> = { warranty: "گارانتی", claim: "درخواست خدمات", roll: "رول", product: "محصول", settings: "تنظیمات", user: "کاربر" };
+const ENTITY: Record<string, string> = { warranty: "Warranty", claim: "Service request", roll: "Roll", product: "Product", settings: "Settings", user: "User" };
 const ACTIONS: Record<string, string> = {
-  created: "ایجاد", updated: "ویرایش", stageChanged: "تغییر مرحله", reopened: "بازگشایی", decision: "تصمیم گارانتی",
-  claimOpened: "ثبت درخواست خدمات", registered: "ثبت فرم عمومی", activated: "فعال‌سازی با QR", received: "دریافت در انبار",
-  archived: "بایگانی", restored: "بازگردانی", passwordReset: "تغییر رمز",
+  created: "Created", updated: "Updated", stageChanged: "Stage changed", reopened: "Reopened", decision: "Warranty decision",
+  claimOpened: "Service request opened", registered: "Public form registration", activated: "Activated via QR", received: "Received in warehouse",
+  archived: "Archived", restored: "Restored", passwordReset: "Password reset",
 };
 const FIELDS: Record<string, string> = {
-  stage: "مرحله", cause: "علت", decision: "تصمیم", decisionNote: "دلیل تصمیم", remedy: "راهکار", remedyNote: "شرح اجرا",
-  requiredDocuments: "مدارک موردنیاز", laborCost: "هزینه نیروی کار", partsCost: "هزینه قطعه/فیلم", otherCost: "سایر هزینه‌ها",
-  status: "وضعیت", reviewNote: "یادداشت بررسی", filmEnds: "پایان گارانتی فیلم", installEnds: "پایان گارانتی نصب",
-  claim: "درخواست خدمات", warrantyCode: "کد گارانتی", channel: "کانال", description: "شرح", qc: "QC", batch: "Batch", supplier: "تأمین‌کننده",
-  modelCode: "مدل", name: "نام", archived: "بایگانی", role: "نقش", active: "فعال", displayName: "نام نمایشی",
+  stage: "Stage", cause: "Cause", decision: "Decision", decisionNote: "Decision reason", remedy: "Remedy", remedyNote: "Execution note",
+  requiredDocuments: "Required documents", laborCost: "Labor cost", partsCost: "Parts / film cost", otherCost: "Other costs",
+  status: "Status", reviewNote: "Review note", filmEnds: "Film warranty ends", installEnds: "Installation warranty ends",
+  claim: "Service request", warrantyCode: "Warranty code", channel: "Channel", description: "Description", qc: "QC", batch: "Batch", supplier: "Supplier",
+  modelCode: "Model", name: "Name", archived: "Archived", role: "Role", active: "Active", displayName: "Display name",
 };
 
 const camel = (v: string) => v ? v[0].toLowerCase() + v.slice(1) : v;
-const valueLabel = (v: unknown) => {
-  if (v === null || v === undefined || v === "") return "—";
-  if (typeof v === "boolean") return v ? "بله" : "خیر";
-  const key = camel(String(v));
-  return STAGES[key] ?? DECISIONS[key] ?? CAUSES[key] ?? REMEDIES[key] ?? CHANNELS[key] ?? String(v);
-};
-const when = (v?: string | null) => v ? new Date(v).toLocaleString(FA_DATE, { ...IRAN_TZ, dateStyle: "short", timeStyle: "short" }) : "—";
-const money = (v?: number | null) => v == null ? "—" : Number(v).toLocaleString("fa-IR");
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -73,24 +65,37 @@ type ClaimDetail = {
 // ── Shared pieces ─────────────────────────────────────────────────────────────
 
 function DueBadge({ c }: { c: Claim }) {
-  if (c.stage === "closed") return <span className={s.badge} data-tone="active">بسته</span>;
-  if (c.due.overdue) return <span className={s.badge} data-tone="rejected">تأخیر: {LATE[c.due.overdueStage ?? ""] ?? ""}</span>;
+  const { t, dateTime } = useAdminFmt();
+  const when = (v?: string | null) => dateTime(v, { dateStyle: "short", timeStyle: "short" });
+  if (c.stage === "closed") return <span className={s.badge} data-tone="active">{t("Closed")}</span>;
+  if (c.due.overdue) return <span className={s.badge} data-tone="rejected">{t("Overdue: {stage}", { stage: t(LATE[c.due.overdueStage ?? ""] ?? "") })}</span>;
   const next = c.stage === "received" ? c.due.acknowledgeBy : c.stage === "initialReview" ? c.due.initialReviewBy : c.stage === "technicalAssessment" ? c.due.decisionBy : null;
-  return next ? <span className={s.badge} data-tone="pending">مهلت {when(next)}</span> : <span className={s.badge} data-tone="muted">—</span>;
+  return next ? <span className={s.badge} data-tone="pending">{t("Due {date}", { date: when(next) })}</span> : <span className={s.badge} data-tone="muted">—</span>;
 }
 
 export function AuditList({ rows }: { rows: AuditRow[] }) {
-  if (!rows.length) return <p className={s.empty}>سابقه‌ای ثبت نشده است.</p>;
+  const { t, dateTime, rtl } = useAdminFmt();
+  const when = (v?: string | null) => dateTime(v, { dateStyle: "short", timeStyle: "short" });
+  const valueLabel = (v: unknown) => {
+    if (v === null || v === undefined || v === "") return "—";
+    if (typeof v === "boolean") return v ? t("Yes") : t("No");
+    const key = camel(String(v));
+    const found = STAGES[key] ?? DECISIONS[key] ?? CAUSES[key] ?? REMEDIES[key] ?? CHANNELS[key];
+    return found ? t(found) : String(v);
+  };
+  const arrow = rtl ? " ← " : " → ";
+  if (!rows.length) return <p className={s.empty}>{t("No history recorded.")}</p>;
   return <div className={s.history}>{rows.map(a => (
     <p key={a.id}>
-      <b>{when(a.at)}</b> · {ACTIONS[a.action] ?? a.action} · <span dir="ltr">{a.actor}</span>
-      {Object.entries(a.changes).map(([k, [o, n]]) => <span key={k}><br />{FIELDS[k] ?? k}: {valueLabel(o)} ← {valueLabel(n)}</span>)}
-      {a.reason && <><br /><i>دلیل: {a.reason}</i></>}
+      <b>{when(a.at)}</b> · {t(ACTIONS[a.action] ?? a.action)} · <span dir="ltr">{a.actor}</span>
+      {Object.entries(a.changes).map(([k, [o, nv]]) => <span key={k}><br />{t(FIELDS[k] ?? k)}: {valueLabel(o)}{arrow}{valueLabel(nv)}</span>)}
+      {a.reason && <><br /><i>{t("Reason")}: {a.reason}</i></>}
     </p>
   ))}</div>;
 }
 
 export function NewClaimForm({ warrantyCode, onCreated }: { warrantyCode?: string; onCreated: (c: Claim) => void }) {
+  const { t, err: fmtErr } = useAdminFmt();
   const blank = { warrantyCode: warrantyCode ?? "", channel: "phone", description: "", requiredDocuments: "" };
   const [form, setForm] = useState(blank);
   const [busy, setBusy] = useState(false);
@@ -99,40 +104,41 @@ export function NewClaimForm({ warrantyCode, onCreated }: { warrantyCode?: strin
     e.preventDefault(); setBusy(true); setMsg("");
     try {
       const c = await managementFetch<Claim>("claims", form);
-      setForm(blank); setMsg(`درخواست خدمات با شماره پیگیری ${c.id} ثبت شد.`); onCreated(c);
-    } catch (ex) { setMsg(errorText(ex)); } finally { setBusy(false); }
+      setForm(blank); setMsg(t("Service request opened with tracking ID {id}.", { id: c.id })); onCreated(c);
+    } catch (ex) { setMsg(fmtErr(ex)); } finally { setBusy(false); }
   }
   return <form className={`${s.card} ${s.adminForm}`} onSubmit={submit}>
-    <h2>ثبت درخواست خدمات گارانتی</h2>
+    <h2>{t("Open service request")}</h2>
     <div className={s.row2}>
-      {!warrantyCode && <label>کد گارانتی<input required maxLength={32} dir="ltr" placeholder="SZ-…" value={form.warrantyCode} onChange={e => setForm({ ...form, warrantyCode: e.target.value.toUpperCase() })} /></label>}
-      <label>کانال دریافت<select value={form.channel} onChange={e => setForm({ ...form, channel: e.target.value })}>{Object.entries(CHANNELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      {!warrantyCode && <label>{t("Warranty code")}<input required maxLength={32} dir="ltr" placeholder="SZ-…" value={form.warrantyCode} onChange={e => setForm({ ...form, warrantyCode: e.target.value.toUpperCase() })} /></label>}
+      <label>{t("Channel")}<select value={form.channel} onChange={e => setForm({ ...form, channel: e.target.value })}>{Object.entries(CHANNELS).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></label>
     </div>
-    <label>شرح مشکل (حداقل ۱۰ نویسه)<textarea required minLength={10} maxLength={2000} rows={3} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
-    <label>مدارک موردنیاز از مشتری (اختیاری)<input maxLength={1000} placeholder="مثلاً تصویر نزدیک از حباب، تصویر فاکتور" value={form.requiredDocuments} onChange={e => setForm({ ...form, requiredDocuments: e.target.value })} /></label>
-    <div className={s.filters}><button className={s.btnPrimary} disabled={busy}>{busy ? "در حال ثبت…" : "ثبت و صدور شماره پیگیری"}</button></div>
+    <label>{t("Issue description (at least 10 characters)")}<textarea required minLength={10} maxLength={2000} rows={3} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
+    <label>{t("Required documents from customer (optional)")}<input maxLength={1000} placeholder={t("e.g. close-up photo of bubbling, invoice photo")} value={form.requiredDocuments} onChange={e => setForm({ ...form, requiredDocuments: e.target.value })} /></label>
+    <div className={s.filters}><button className={s.btnPrimary} disabled={busy}>{busy ? t("Submitting…") : t("Submit & issue tracking ID")}</button></div>
     {msg && <p role="status">{msg}</p>}
   </form>;
 }
 
 /** Claims and change log for one warranty, shown inside the warranty dialog. */
 export function WarrantyActivity({ code }: { code: string }) {
+  const { t, err: fmtErr } = useAdminFmt();
   const [data, setData] = useState<{ claims: Claim[]; history: AuditRow[] } | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(() => managementFetch<{ claims: Claim[]; history: AuditRow[] }>(`warranties/${encodeURIComponent(code)}/activity`)
-    .then(d => { setData(d); setError(""); }).catch(e => setError(errorText(e))), [code]);
+    .then(d => { setData(d); setError(""); }).catch(e => setError(fmtErr(e))), [code, fmtErr]);
   useEffect(() => { load(); }, [load]);
   if (error) return <p role="alert" className={s.errorText}>{error}</p>;
-  if (!data) return <p className={s.loading}>در حال بارگذاری…</p>;
+  if (!data) return <p className={s.loading}>{t("Loading…")}</p>;
   return <>
-    <h3>درخواست‌های خدمات این گارانتی</h3>
-    {data.claims.length === 0 ? <p className={s.empty}>درخواستی ثبت نشده است.</p> :
-      <table className={s.table}><thead><tr><th>شماره پیگیری</th><th>مرحله</th><th>تصمیم</th><th>مهلت</th></tr></thead><tbody>
+    <h3>{t("Requests for this warranty")}</h3>
+    {data.claims.length === 0 ? <p className={s.empty}>{t("No service requests recorded.")}</p> :
+      <table className={s.table}><thead><tr><th>{t("Tracking ID")}</th><th>{t("Stage")}</th><th>{t("Decision")}</th><th>{t("Due")}</th></tr></thead><tbody>
         {data.claims.map(c => <tr key={c.id}><td><a href={`#claims`} onClick={() => sessionStorage.setItem("sz-open-claim", c.id)}><code dir="ltr">{c.id}</code></a></td>
-          <td>{STAGES[c.stage]}</td><td>{DECISIONS[c.decision]}</td><td><DueBadge c={c} /></td></tr>)}
+          <td>{t(STAGES[c.stage] ?? c.stage)}</td><td>{t(DECISIONS[c.decision] ?? c.decision)}</td><td><DueBadge c={c} /></td></tr>)}
       </tbody></table>}
     <NewClaimForm warrantyCode={code} onCreated={load} />
-    <h3>سابقه تغییرات گارانتی</h3>
+    <h3>{t("Warranty change log")}</h3>
     <AuditList rows={data.history} />
   </>;
 }
@@ -140,6 +146,8 @@ export function WarrantyActivity({ code }: { code: string }) {
 // ── Claim dialog ──────────────────────────────────────────────────────────────
 
 function ClaimDialog({ id, onClose, onSaved }: { id: string; onClose: () => void; onSaved: () => void }) {
+  const { t, dateTime, err: fmtErr } = useAdminFmt();
+  const when = (v?: string | null) => dateTime(v, { dateStyle: "short", timeStyle: "short" });
   const canEditClaim = useCan()("claims.edit");
   const [detail, setDetail] = useState<ClaimDetail | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
@@ -154,7 +162,7 @@ function ClaimDialog({ id, onClose, onSaved }: { id: string; onClose: () => void
       requiredDocuments: c.requiredDocuments ?? "", laborCost: c.laborCost?.toString() ?? "", partsCost: c.partsCost?.toString() ?? "",
       otherCost: c.otherCost?.toString() ?? "", reason: "",
     });
-  }).catch(e => setMsg(errorText(e))), [id]);
+  }).catch(e => setMsg(fmtErr(e))), [id, fmtErr]);
   useEffect(() => { load(); }, [load]);
 
   const set = (k: string) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [k]: e.target.value }));
@@ -169,8 +177,8 @@ function ClaimDialog({ id, onClose, onSaved }: { id: string; onClose: () => void
         decisionNote: form.decisionNote, remedy: form.remedy, remedyNote: form.remedyNote, requiredDocuments: form.requiredDocuments,
         laborCost: num(form.laborCost), partsCost: num(form.partsCost), otherCost: num(form.otherCost), reason: form.reason,
       }, "PUT");
-      setMsg("ذخیره شد."); onSaved(); await load();
-    } catch (ex) { setMsg(errorText(ex)); } finally { setBusy(false); }
+      setMsg(t("Saved.")); onSaved(); await load();
+    } catch (ex) { setMsg(fmtErr(ex)); } finally { setBusy(false); }
   }
 
   const c = detail?.claim;
@@ -178,46 +186,46 @@ function ClaimDialog({ id, onClose, onSaved }: { id: string; onClose: () => void
   const stageOrder = Object.keys(STAGES);
   const goingBack = c ? stageOrder.indexOf(form.stage) < stageOrder.indexOf(c.stage) : false;
 
-  return <div className={s.dialog} role="dialog" aria-modal="true" aria-label="پرونده درخواست خدمات" {...backdropProps(onClose)}>
+  return <div className={s.dialog} role="dialog" aria-modal="true" aria-label={t("Service request case")} {...backdropProps(onClose)}>
     <div className={s.dialogInner}>
-      <button type="button" onClick={onClose} className={s.dialogClose} aria-label="بستن">×</button>
-      <h2>پرونده درخواست خدمات — <span dir="ltr">{id}</span></h2>
-      {!detail ? <p className={s.loading}>{msg || "در حال بارگذاری…"}</p> : <>
+      <button type="button" onClick={onClose} className={s.dialogClose} aria-label={t("Close")}>×</button>
+      <h2>{t("Service request case")} — <span dir="ltr">{id}</span></h2>
+      {!detail ? <p className={s.loading}>{msg || t("Loading…")}</p> : <>
         <dl>
-          {[["کد گارانتی", w?.code], ["وضعیت گارانتی", w?.status], ["مالک", w?.owner], ["موبایل", w?.phone], ["خودرو", `${w?.make} ${w?.model}`],
-            ["VIN", w?.vin], ["پلاک", w?.plate], ["نصاب", w?.installer && `${w.installer}${w.installerPhone ? ` (⁦${formatPhone(w.installerPhone)}⁩)` : ""}`], ["تاریخ نصب", w?.installed], ["پایان گارانتی فیلم", w?.filmEnds],
-            ["تأییدکننده گارانتی", w?.reviewedBy], ...(c!.contactPhone ? [["موبایل تماس مشتری", `⁦${formatPhone(c!.contactPhone)}⁩`]] : []),
+          {[[t("Warranty code"), w?.code], [t("Warranty status"), w?.status], [t("Owner"), w?.owner], [t("Mobile"), w?.phone], [t("Vehicle"), `${w?.make} ${w?.model}`],
+            ["VIN", w?.vin], [t("Plate"), w?.plate], [t("Installer"), w?.installer && `${w.installer}${w.installerPhone ? ` (⁦${formatPhone(w.installerPhone)}⁩)` : ""}`], [t("Installed"), w?.installed], [t("Film warranty ends"), w?.filmEnds],
+            [t("Warranty approved by"), w?.reviewedBy], ...(c!.contactPhone ? [[t("Customer contact mobile"), `⁦${formatPhone(c!.contactPhone)}⁩`]] : []),
             ["Serial Number / Batch", detail.roll ? `${detail.roll.id} · ${detail.roll.batch} · ${detail.roll.supplier}` : "—"],
-            ["کانال", CHANNELS[c!.channel]], ["ثبت", `${when(c!.createdAt)} · ${c!.createdBy}`]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "—"}</dd></div>)}
+            [t("Channel"), t(CHANNELS[c!.channel] ?? c!.channel)], [t("Registered"), `${when(c!.createdAt)} · ${c!.createdBy}`]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "—"}</dd></div>)}
         </dl>
-        <p><b>شرح مشکل:</b> {c!.description}</p>
-        {(detail.photos?.length ?? 0) > 0 && <><b>عکس‌های مشتری</b><ClaimPhotos ids={detail.photos!.map(p => p.id)} /></>}
-        <p className={s.empty} style={{ margin: "4px 0" }}>اگر علت «نصب» باشد و درخواست خدمات پذیرفته شود، به‌عنوان مرجوعی در پنل نصاب ثبت و از امتیاز او کم می‌شود.</p>
+        <p><b>{t("Issue description")}:</b> {c!.description}</p>
+        {(detail.photos?.length ?? 0) > 0 && <><b>{t("Customer photos")}</b><ClaimPhotos ids={detail.photos!.map(p => p.id)} /></>}
+        <p className={s.empty} style={{ margin: "4px 0" }}>{t("If the cause is installation and the service request is accepted, it is recorded as a return in the installer panel and deducts from their score.")}</p>
         <p>
           <DueBadge c={c!} />{" "}
-          تأیید دریافت تا {when(c!.due.acknowledgeBy)} · بررسی اولیه تا {when(c!.due.initialReviewBy)}
-          {c!.due.decisionBy && <> · تصمیم تا {when(c!.due.decisionBy)}</>}
+          {t("Acknowledge by {date}", { date: when(c!.due.acknowledgeBy) })} · {t("Initial review by {date}", { date: when(c!.due.initialReviewBy) })}
+          {c!.due.decisionBy && <> · {t("Decision by {date}", { date: when(c!.due.decisionBy) })}</>}
         </p>
         <form className={s.adminForm} onSubmit={save}><fieldset disabled={!canEditClaim} style={{ display: "contents" }}>
           <div className={s.row2}>
-            <label>مرحله<select aria-label="مرحله" value={form.stage} onChange={set("stage")}>{Object.entries(STAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-            <label>علت عیب<select aria-label="علت عیب" value={form.cause} onChange={set("cause")}>{Object.entries(CAUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-            <label>تصمیم<select aria-label="تصمیم" value={form.decision} onChange={set("decision")}>{Object.entries(DECISIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-            <label>راهکار<select aria-label="راهکار" value={form.remedy} onChange={set("remedy")} disabled={form.decision === "rejected"}>{Object.entries(REMEDIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <label>{t("Stage")}<select aria-label={t("Stage")} value={form.stage} onChange={set("stage")}>{Object.entries(STAGES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></label>
+            <label>{t("Defect cause")}<select aria-label={t("Defect cause")} value={form.cause} onChange={set("cause")}>{Object.entries(CAUSES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></label>
+            <label>{t("Decision")}<select aria-label={t("Decision")} value={form.decision} onChange={set("decision")}>{Object.entries(DECISIONS).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></label>
+            <label>{t("Remedy")}<select aria-label={t("Remedy")} value={form.remedy} onChange={set("remedy")} disabled={form.decision === "rejected"}>{Object.entries(REMEDIES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></label>
           </div>
-          <label>مدارک موردنیاز (اعلام‌شده به مشتری)<input maxLength={1000} value={form.requiredDocuments} onChange={set("requiredDocuments")} /></label>
-          <label>دلیل تصمیم {form.decision === "rejected" && <span style={{ color: "var(--sz-red)" }}>(الزامی)</span>}<textarea maxLength={1000} rows={2} value={form.decisionNote} onChange={set("decisionNote")} /></label>
-          <label>شرح اجرای راهکار<textarea maxLength={1000} rows={2} value={form.remedyNote} onChange={set("remedyNote")} /></label>
+          <label>{t("Required documents (communicated to customer)")}<input maxLength={1000} value={form.requiredDocuments} onChange={set("requiredDocuments")} /></label>
+          <label>{t("Decision reason")} {form.decision === "rejected" && <span style={{ color: "var(--sz-red)" }}>{t("(required)")}</span>}<textarea maxLength={1000} rows={2} value={form.decisionNote} onChange={set("decisionNote")} /></label>
+          <label>{t("Remedy execution note")}<textarea maxLength={1000} rows={2} value={form.remedyNote} onChange={set("remedyNote")} /></label>
           <div className={s.row2}>
-            <label>هزینه نیروی کار<input type="number" min={0} step="any" dir="ltr" value={form.laborCost} onChange={set("laborCost")} /></label>
-            <label>هزینه قطعه / فیلم<input type="number" min={0} step="any" dir="ltr" value={form.partsCost} onChange={set("partsCost")} /></label>
-            <label>سایر (حمل، بازکردن…)<input type="number" min={0} step="any" dir="ltr" value={form.otherCost} onChange={set("otherCost")} /></label>
+            <label>{t("Labor cost")}<input type="number" min={0} step="any" dir="ltr" value={form.laborCost} onChange={set("laborCost")} /></label>
+            <label>{t("Parts / film cost")}<input type="number" min={0} step="any" dir="ltr" value={form.partsCost} onChange={set("partsCost")} /></label>
+            <label>{t("Other (shipping, removal…)")}<input type="number" min={0} step="any" dir="ltr" value={form.otherCost} onChange={set("otherCost")} /></label>
           </div>
-          <label>دلیل این تغییر {goingBack && <span style={{ color: "var(--sz-red)" }}>(برای بازگشت به مرحله قبل الزامی)</span>}<input maxLength={1000} value={form.reason} onChange={set("reason")} /></label>
-          <div className={s.filters}><button className={s.btnPrimary} disabled={busy}>{busy ? "در حال ذخیره…" : "ذخیره پرونده"}</button></div>
+          <label>{t("Reason for this change")} {goingBack && <span style={{ color: "var(--sz-red)" }}>{t("(required when moving to an earlier stage)")}</span>}<input maxLength={1000} value={form.reason} onChange={set("reason")} /></label>
+          <div className={s.filters}><button className={s.btnPrimary} disabled={busy}>{busy ? t("Saving…") : t("Save case")}</button></div>
           {msg && <p role="status">{msg}</p>}
         </fieldset></form>
-        <h3>سابقه تغییرات پرونده</h3>
+        <h3>{t("Case change log")}</h3>
         <AuditList rows={detail.history} />
       </>}
     </div>
@@ -229,6 +237,8 @@ function ClaimDialog({ id, onClose, onSaved }: { id: string; onClose: () => void
 const CL_EMPTY = { q: "", open: "true", overdue: "", stage: "", decision: "", cause: "", createdFrom: "", createdTo: "" };
 
 export function ClaimsPanel() {
+  const { t, n: fmtN, dateTime } = useAdminFmt();
+  const when = (v?: string | null) => dateTime(v, { dateStyle: "short", timeStyle: "short" });
   const canEdit = useCan()("claims.edit");
   const [f, setF] = useState(CL_EMPTY);
   // A claim link in the warranty dialog asks this panel to open that claim.
@@ -247,37 +257,37 @@ export function ClaimsPanel() {
 
   return <section>
     <header className={s.panelHead}>
-      <div><span className={s.eyebrow}>خدمات پس از فروش</span><h1>درخواست‌های خدمات گارانتی</h1></div>
-{canEdit && <button type="button" className={s.btnPrimary} onClick={() => setShowNew(v => !v)}>{showNew ? "بستن فرم" : "درخواست خدمات جدید"}</button>}
+      <div><span className={s.eyebrow}>{t("After-sales service")}</span><h1>{t("Service requests")}</h1></div>
+      {canEdit && <button type="button" className={s.btnPrimary} onClick={() => setShowNew(v => !v)}>{showNew ? t("Close form") : t("New service request")}</button>}
     </header>
-    <p className={s.empty}>اهداف خدماتی پیشنهادی: تأیید دریافت ۲ روز کاری، بررسی اولیه ۳ روز کاری، تصمیم ۷ روز کاری پس از تکمیل مدارک (جمعه تعطیل). این‌ها هدف عملیاتی‌اند، نه مهلت قانونی.</p>
+    <p className={s.empty}>{t("Target SLAs: acknowledge within 2 business days, initial review within 3 business days, decision within 7 business days after documents are complete (Friday off). These are operational targets, not statutory deadlines.")}</p>
     {showNew && canEdit && <NewClaimForm onCreated={c => { list.reload(); setOpenId(c.id); setShowNew(false); }} />}
     <FilterBar active={countActive(f, CL_EMPTY)} onClear={() => setF(CL_EMPTY)}>
-      <label className={s.wide}>جستجو<input type="search" placeholder="شماره پیگیری، کد گارانتی، مالک، موبایل، VIN، پلاک، شرح" value={f.q} onChange={set("q")} /></label>
-      <label>نمایش<select value={f.open} onChange={set("open")}><option value="true">فقط باز</option><option value="">همه</option></select></label>
-      <label>مهلت<select value={f.overdue} onChange={set("overdue")}><option value="">همه</option><option value="true">فقط دارای تأخیر</option></select></label>
-      <label>مرحله<select value={f.stage} onChange={set("stage")}><option value="">همه</option>{Object.entries(STAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-      <label>تصمیم<select value={f.decision} onChange={set("decision")}><option value="">همه</option>{Object.entries(DECISIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-      <label>علت<select value={f.cause} onChange={set("cause")}><option value="">همه</option>{Object.entries(CAUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-      <label>ثبت از<input type="date" value={f.createdFrom} onChange={set("createdFrom")} /></label>
-      <label>ثبت تا<input type="date" value={f.createdTo} onChange={set("createdTo")} /></label>
+      <label className={s.wide}>{t("Search")}<input type="search" placeholder={t("Tracking ID, warranty code, owner, mobile, VIN, plate, description")} value={f.q} onChange={set("q")} /></label>
+      <label>{t("Show")}<select value={f.open} onChange={set("open")}><option value="true">{t("Open only")}</option><option value="">{t("All")}</option></select></label>
+      <label>{t("Due")}<select value={f.overdue} onChange={set("overdue")}><option value="">{t("All")}</option><option value="true">{t("Overdue only")}</option></select></label>
+      <label>{t("Stage")}<select value={f.stage} onChange={set("stage")}><option value="">{t("All")}</option>{Object.entries(STAGES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></label>
+      <label>{t("Decision")}<select value={f.decision} onChange={set("decision")}><option value="">{t("All")}</option>{Object.entries(DECISIONS).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></label>
+      <label>{t("Cause")}<select value={f.cause} onChange={set("cause")}><option value="">{t("All")}</option>{Object.entries(CAUSES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></label>
+      <label>{t("Registered from")}<input type="date" value={f.createdFrom} onChange={set("createdFrom")} /></label>
+      <label>{t("Registered to")}<input type="date" value={f.createdTo} onChange={set("createdTo")} /></label>
     </FilterBar>
     {list.error && <p role="alert" className={s.errorText}>{list.error}</p>}
     <div className={s.card}>
       <table className={`${s.table} ${list.loading ? s.tableBusy : ""}`}>
-        <thead><tr><SortTh column="id" label="شماره پیگیری" {...sortProps} /><SortTh column="warrantyCode" label="گارانتی" {...sortProps} /><th>خودرو / مالک</th>
-          <SortTh column="stage" label="مرحله" {...sortProps} /><SortTh column="decision" label="تصمیم" {...sortProps} /><th>علت</th><th>مهلت</th><th>هزینه</th>
-          <SortTh column="createdAt" label="ثبت" {...sortProps} /></tr></thead>
+        <thead><tr><SortTh column="id" label={t("Tracking ID")} {...sortProps} /><SortTh column="warrantyCode" label={t("Warranty")} {...sortProps} /><th>{t("Vehicle / owner")}</th>
+          <SortTh column="stage" label={t("Stage")} {...sortProps} /><SortTh column="decision" label={t("Decision")} {...sortProps} /><th>{t("Cause")}</th><th>{t("Due")}</th><th>{t("Cost")}</th>
+          <SortTh column="createdAt" label={t("Registered")} {...sortProps} /></tr></thead>
         <tbody>{list.items.map(({ claim: c, vehicle: v }) => (
           <tr key={c.id} onClick={() => setOpenId(c.id)} style={{ cursor: "pointer" }}>
             <td><code dir="ltr">{c.id}</code></td><td><code dir="ltr">{c.warrantyCode}</code></td>
-            <td>{v ? `${v.make} ${v.model} · ${v.owner}` : "—"}</td><td>{STAGES[c.stage]}</td>
-            <td><span className={s.badge} data-tone={c.decision === "accepted" ? "active" : c.decision === "rejected" ? "rejected" : "muted"}>{DECISIONS[c.decision]}</span></td>
-            <td>{CAUSES[c.cause]}</td><td><DueBadge c={c} /></td><td dir="ltr">{c.totalCost ? money(c.totalCost) : "—"}</td><td>{when(c.createdAt)}</td>
+            <td>{v ? `${v.make} ${v.model} · ${v.owner}` : "—"}</td><td>{t(STAGES[c.stage] ?? c.stage)}</td>
+            <td><span className={s.badge} data-tone={c.decision === "accepted" ? "active" : c.decision === "rejected" ? "rejected" : "muted"}>{t(DECISIONS[c.decision] ?? c.decision)}</span></td>
+            <td>{t(CAUSES[c.cause] ?? c.cause)}</td><td><DueBadge c={c} /></td><td dir="ltr">{c.totalCost ? fmtN(c.totalCost) : "—"}</td><td>{when(c.createdAt)}</td>
           </tr>))}
         </tbody>
       </table>
-      {!list.loading && !list.items.length && <p className={s.empty}>درخواستی با این فیلترها یافت نشد.</p>}
+      {!list.loading && !list.items.length && <p className={s.empty}>{t("No service requests match these filters.")}</p>}
       <Pager page={list.page} pageSize={list.pageSize} total={list.total} loading={list.loading} onPage={list.setPage} />
     </div>
     {openId && <ClaimDialog id={openId} onClose={() => setOpenId(null)} onSaved={list.reload} />}
@@ -289,34 +299,44 @@ export function ClaimsPanel() {
 const H_EMPTY = { q: "", entityType: "", actor: "", from: "", to: "" };
 
 export function HistoryPanel() {
+  const { t, dateTime, rtl } = useAdminFmt();
+  const when = (v?: string | null) => dateTime(v, { dateStyle: "short", timeStyle: "short" });
+  const valueLabel = (v: unknown) => {
+    if (v === null || v === undefined || v === "") return "—";
+    if (typeof v === "boolean") return v ? t("Yes") : t("No");
+    const key = camel(String(v));
+    const found = STAGES[key] ?? DECISIONS[key] ?? CAUSES[key] ?? REMEDIES[key] ?? CHANNELS[key];
+    return found ? t(found) : String(v);
+  };
+  const arrow = rtl ? " ← " : " → ";
   const [f, setF] = useState(H_EMPTY);
   const load = useCallback((q: string) => managementFetch<Paged<AuditRow>>(`audit${q}`), []);
   const list = usePaged<AuditRow>(load, f, { pageSize: 50 });
   const set = (k: keyof typeof H_EMPTY) => (e: { target: { value: string } }) => setF(p => ({ ...p, [k]: e.target.value }));
   return <section>
-    <header className={s.panelHead}><div><span className={s.eyebrow}>ردیابی</span><h1>سابقه تغییرات</h1></div></header>
-    <p className={s.empty}>هر تغییر در گارانتی‌ها، درخواست‌های خدمات، رول‌ها، محصولات، تنظیمات و کاربران با زمان، کاربر، مقدار قبلی و جدید و دلیل ثبت می‌شود. این سوابق قابل ویرایش یا حذف نیستند.</p>
+    <header className={s.panelHead}><div><span className={s.eyebrow}>{t("Audit trail")}</span><h1>{t("Change log")}</h1></div></header>
+    <p className={s.empty}>{t("Every change to warranties, service requests, rolls, products, settings and users is recorded with time, user, previous and new values, and reason. These records cannot be edited or deleted.")}</p>
     <FilterBar active={countActive(f)} onClear={() => setF(H_EMPTY)}>
-      <label className={s.wide}>جستجو<input type="search" placeholder="شناسه، کاربر، دلیل یا مقدار" value={f.q} onChange={set("q")} /></label>
-      <label>نوع<select value={f.entityType} onChange={set("entityType")}><option value="">همه</option>{Object.entries(ENTITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-      <label>کاربر<input value={f.actor} onChange={set("actor")} /></label>
-      <label>از<input type="date" value={f.from} onChange={set("from")} /></label>
-      <label>تا<input type="date" value={f.to} onChange={set("to")} /></label>
+      <label className={s.wide}>{t("Search")}<input type="search" placeholder={t("ID, user, reason or value")} value={f.q} onChange={set("q")} /></label>
+      <label>{t("Type")}<select value={f.entityType} onChange={set("entityType")}><option value="">{t("All")}</option>{Object.entries(ENTITY).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></label>
+      <label>{t("User")}<input value={f.actor} onChange={set("actor")} /></label>
+      <label>{t("From")}<input type="date" value={f.from} onChange={set("from")} /></label>
+      <label>{t("To")}<input type="date" value={f.to} onChange={set("to")} /></label>
     </FilterBar>
     {list.error && <p role="alert" className={s.errorText}>{list.error}</p>}
     <div className={s.card}>
       <table className={`${s.table} ${list.loading ? s.tableBusy : ""}`}>
-        <thead><tr><th>زمان</th><th>مورد</th><th>عملیات</th><th>کاربر</th><th>تغییرات</th><th>دلیل</th></tr></thead>
+        <thead><tr><th>{t("Time")}</th><th>{t("Item")}</th><th>{t("Action")}</th><th>{t("User")}</th><th>{t("Changes")}</th><th>{t("Reason")}</th></tr></thead>
         <tbody>{list.items.map(a => (
           <tr key={a.id}>
-            <td>{when(a.at)}</td><td>{ENTITY[a.entityType] ?? a.entityType} <code dir="ltr">{a.entityId}</code></td>
-            <td>{ACTIONS[a.action] ?? a.action}</td><td dir="ltr">{a.actor}</td>
-            <td>{Object.entries(a.changes).map(([k, [o, n]]) => <div key={k}>{FIELDS[k] ?? k}: {valueLabel(o)} ← {valueLabel(n)}</div>)}</td>
+            <td>{when(a.at)}</td><td>{t(ENTITY[a.entityType] ?? a.entityType)} <code dir="ltr">{a.entityId}</code></td>
+            <td>{t(ACTIONS[a.action] ?? a.action)}</td><td dir="ltr">{a.actor}</td>
+            <td>{Object.entries(a.changes).map(([k, [o, nv]]) => <div key={k}>{t(FIELDS[k] ?? k)}: {valueLabel(o)}{arrow}{valueLabel(nv)}</div>)}</td>
             <td>{a.reason ?? "—"}</td>
           </tr>))}
         </tbody>
       </table>
-      {!list.loading && !list.items.length && <p className={s.empty}>سابقه‌ای یافت نشد.</p>}
+      {!list.loading && !list.items.length && <p className={s.empty}>{t("No history found.")}</p>}
       <Pager page={list.page} pageSize={list.pageSize} total={list.total} loading={list.loading} onPage={list.setPage} />
     </div>
   </section>;

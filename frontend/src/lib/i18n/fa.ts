@@ -414,7 +414,7 @@ const fa: Record<string, string> = {
   "Contact us": "تماس با ما",
   "Questions about your warranty, becoming an authorised installer, or distributor inquiries — we’re here.": "سؤال درباره گارانتی، همکاری به‌عنوان نصاب مجاز یا نمایندگی توزیع — ما اینجا هستیم.",
   "Warranty support": "پشتیبانی گارانتی",
-  "Check your warranty status or get help with a claim by looking up your certificate first.": "با استعلام گواهی، وضعیت گارانتی خود را ببینید یا برای درخواست خسارت کمک بگیرید.",
+  "Check your warranty status or get help with a claim by looking up your certificate first.": "با استعلام گواهی، وضعیت گارانتی خود را ببینید یا برای درخواست گارانتی کمک بگیرید.",
   "Look up warranty →": "استعلام گارانتی ←",
   "Authorised installers": "نصاب‌های مجاز",
   "Interested in becoming a SOLARZED authorised installer or distributor?": "می‌خواهید نصاب مجاز یا نماینده توزیع سولارزد شوید؟",
