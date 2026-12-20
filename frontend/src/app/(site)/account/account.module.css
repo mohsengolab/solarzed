@@ -42,6 +42,11 @@
 .me small{font-size:12px;color:var(--sz-fg-3)}
 .me .badge{margin:4px 0 0;align-self:flex-start;font-size:11px;padding:2px 9px}
 .avatar{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:16px;color:#04122a;background:linear-gradient(135deg,#1fc3cf,#7be3ea)}
+.avatarBtn{position:relative;flex:none;width:46px;height:46px;padding:0;border-radius:50%;border:2px solid transparent;display:grid;place-items:center;font:inherit;font-weight:800;font-size:16px;color:#04122a;background:linear-gradient(135deg,#1fc3cf,#7be3ea);cursor:pointer;transition:border-color .15s}
+.avatarBtn:hover,.avatarBtn:focus-visible{border-color:#1fc3cf;outline:none}
+.avatarBtn:disabled{opacity:.7;cursor:wait}
+.avatarImg{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.avatarBadge{position:absolute;bottom:-2px;inset-inline-end:-2px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--sz-bg);color:var(--sz-fg-1);border:1px solid rgb(var(--sz-tint) / 0.25);box-shadow:0 1px 4px rgb(0 0 0 / .35)}
 .menuToggle{display:none}
 .nav{display:flex;flex-direction:column;gap:4px}
 .navItem{display:flex;align-items:center;gap:12px;width:100%;background:transparent;border:0;border-radius:11px;padding:11px 12px;color:var(--sz-fg-2);font:inherit;font-size:14px;font-weight:600;text-align:start;cursor:pointer;transition:background .15s,color .15s}

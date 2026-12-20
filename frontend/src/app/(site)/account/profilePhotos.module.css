@@ -1,8 +1,9 @@
 .root {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
   color: var(--sz-fg);
+  margin-bottom: 18px;
 }
 
 .group {
@@ -27,18 +28,48 @@
 .row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   gap: 16px;
 }
 
 .avatarBox {
   width: 96px;
   height: 96px;
+  padding: 0;
   border-radius: 9999px;
   overflow: hidden;
-  border: 1px solid rgb(var(--sz-tint) / 0.16);
-  background: var(--sz-panel);
+  border: 2px solid rgb(var(--sz-tint) / 0.16);
+  background: linear-gradient(135deg, #1fc3cf, #7be3ea);
+  color: #04122a;
+  font: inherit;
+  font-size: 28px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.avatarBox:hover,
+.avatarBox:focus-visible {
+  border-color: #1fc3cf;
+  outline: none;
+}
+
+.avatarBox:disabled {
+  cursor: wait;
+}
+
+.shopCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shopLink {
+  display: block;
+  text-decoration: none;
 }
 
 .shopBox {
@@ -48,6 +79,12 @@
   overflow: hidden;
   border: 1px solid rgb(var(--sz-tint) / 0.16);
   background: var(--sz-panel);
+  transition: border-color 0.15s;
+}
+
+.shopLink:hover .shopBox,
+.shopLink:focus-visible .shopBox {
+  border-color: #1fc3cf;
 }
 
 .img {
@@ -72,6 +109,19 @@
   font: inherit;
   font-size: 13px;
   cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.addTile:hover:not(:disabled),
+.addTile:focus-visible {
+  border-color: #1fc3cf;
+  color: var(--sz-accent-fg);
+  outline: none;
+}
+
+.addTile:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .actions {
@@ -90,11 +140,28 @@
   font: inherit;
   font-size: 13px;
   cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.btn:hover:not(:disabled),
+.btn:focus-visible {
+  border-color: #1fc3cf;
+  outline: none;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .btnDanger {
   color: #e5484d;
   border-color: rgb(229 72 77 / 0.45);
+}
+
+.btnDanger:hover:not(:disabled),
+.btnDanger:focus-visible {
+  border-color: #e5484d;
 }
 
 .error {

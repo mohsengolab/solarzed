@@ -1,7 +1,7 @@
 "use client";
 
-import ProfilePhotos from "./ProfilePhotos";
-import { useCallback, useEffect, useMemo, useState, FormEvent, type ReactNode } from "react";
+import { ProfileAvatarSection, ShopPhotosSection, useProfilePhotos } from "./ProfilePhotos";
+import { useCallback, useEffect, useMemo, useRef, useState, FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import VehicleCoverage, { byVehicle, VehicleTabs } from "@/components/VehicleCoverage";
 import InstallationPhotos from "@/components/InstallationPhotos";
@@ -99,6 +99,8 @@ export default function AccountPage() {
   const ticketFilters = TICKET_FILTERS.map(([id, label]) => [id, t(label)] as const);
   const [user, setUser] = useState<PortalUser | null>(null);
   const [checked, setChecked] = useState(false);
+  const photos = useProfilePhotos(Boolean(user));
+  const sidebarAvatarRef = useRef<HTMLInputElement>(null);
   const [boxes, setBoxes] = useState<HeldBox[]>([]);
   const [outgoing, setOutgoing] = useState<BoxTransfer[]>([]);
   const [usedBoxes, setUsedBoxes] = useState<HeldBox[]>([]);
@@ -388,6 +390,7 @@ export default function AccountPage() {
   </div>;
 
   // Installations are counted per vehicle, the way the Installations section lists them.
+  const isPartner = (user.partner != null && user.partner !== "none") || Boolean(user.shopName);
   const cars = toCars(installs);
   const pendingInstalls = cars.filter(c => c.status !== "active").length;
   const rejectedInstalls = cars.filter(c => c.status === "rejected").length;
@@ -439,7 +442,42 @@ export default function AccountPage() {
     <div className={own.shell}>
       <aside className={own.side}>
         <div className={own.me}>
-          <span className={own.avatar} aria-hidden="true">{initials(user)}</span>
+          <input
+            ref={sidebarAvatarRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              const input = sidebarAvatarRef.current;
+              void photos.upload("avatar", file).finally(() => {
+                if (input) input.value = "";
+              });
+            }}
+          />
+          <button
+            type="button"
+            className={own.avatarBtn}
+            disabled={photos.busyKind !== null}
+            aria-label={t("Profile picture")}
+            title={photos.avatar ? t("Change") : t("Add photo")}
+            onClick={() => sidebarAvatarRef.current?.click()}
+          >
+            {photos.avatarUrl ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={photos.avatarUrl} alt={t("Profile picture")} className={own.avatarImg} />
+              </>
+            ) : (
+              <span aria-hidden="true">{initials(user)}</span>
+            )}
+            <span className={own.avatarBadge} aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 8h3l2-2h6l2 2h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" />
+                <circle cx="12" cy="13" r="3" />
+              </svg>
+            </span>
+          </button>
           <div>
             <b>{name ?? t("Welcome")}</b>
             <small dir="ltr">{user.phone ? formatPhone(user.phone) : user.email}</small>
@@ -463,6 +501,7 @@ export default function AccountPage() {
 
       <main className={`${styles.card} ${own.content}`}>
         {error && <p role="alert" className={styles.error}>{error}</p>}
+        {photos.error && view !== "profile" && <p role="alert" className={styles.error}>{photos.error}</p>}
 
         {view === "overview" && <>
           <section>
@@ -726,6 +765,7 @@ export default function AccountPage() {
           <section>
             <h2>{t("Your profile")}</h2>
             <p>{t("Tell us who you are. Support sees your name and mobile with every ticket, and your country and city help us serve you better.")}</p>
+            <ProfileAvatarSection photos={photos} fallbackInitials={initials(user)} />
             <form onSubmit={saveProfile} className={own.form}>
               <div className={styles.grid}>
                 <label>{t("First name")}<input maxLength={100} value={profile.firstName} onChange={e => setProfile({ ...profile, firstName: e.target.value })} /></label>
@@ -745,8 +785,8 @@ export default function AccountPage() {
                 <label>{t("Email")}<input type="email" dir="ltr" maxLength={254} autoComplete="email" placeholder="you@example.com" value={profile.contactEmail} onChange={e => setProfile({ ...profile, contactEmail: e.target.value })} /></label>
               </div>
               <label>{t("Address")}<input maxLength={500} autoComplete="street-address" placeholder={t("Street, building, unit…")} value={profile.address} onChange={e => setProfile({ ...profile, address: e.target.value })} /></label>
-              {/* Profile picture, and up to two optional photos of the shop / workshop (seen by Solarzed in Partners). */}
-              <ProfilePhotos />
+              {/* Up to two optional photos of the shop / workshop (seen by Solarzed in Partners). */}
+              {isPartner && <ShopPhotosSection photos={photos} />}
               <div className={own.field}>
                 <span>{t("Location on the map")}</span>
                 <LocationPicker value={profile.location} country={profile.country} onChange={location => setProfile(p => ({ ...p, location }))} />
