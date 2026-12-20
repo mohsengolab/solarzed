@@ -6,11 +6,6 @@
   print-color-adjust: exact; -webkit-print-color-adjust: exact;
 }
 .card[data-status="pending"], .card[data-status="rejected"] { filter: saturate(.55); }
-/* The "O" of the Solarzed logo, drawn smooth in white, repeated across the card (staggered tile, drawn at 2x). */
-.pattern {
-  position: absolute; inset: -25%; pointer-events: none; opacity: .28; transform: rotate(-14deg);
-  background: url('/assets/solarzed-o-tile-white.png') 0 0 / 100px 100px repeat;
-}
 .shine {
   position: absolute; inset: -40% -60%; pointer-events: none;
   background: linear-gradient(115deg, transparent 44%, rgba(255, 255, 255, .35) 50%, transparent 56%);

@@ -12,7 +12,6 @@ export default function GoldCard({ card }: { card: WarrantyCard }) {
   const t = useT();
   const kind = card.type === "ppf" ? t("Paint Protection Film Warranty") : t("Window Film Warranty");
   return <article className={css.card} data-status={card.status} aria-label={kind}>
-    <div className={css.pattern} aria-hidden="true" />
     <div className={css.shine} aria-hidden="true" />
     <header className={css.head}>
       <span className={css.brand}>
