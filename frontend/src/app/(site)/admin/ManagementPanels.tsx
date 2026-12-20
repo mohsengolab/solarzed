@@ -2,17 +2,15 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { productGroups, type ProductGroup } from "@/lib/api";
-import { adminSession, adminUsers, adminCreateUser, adminUpdateUser, adminResetPassword, managementFetch, fa, FA_DATE, IRAN_TZ, qs, type AdminUserRow, type AdminRole, type Paged } from "@/lib/api";
+import { adminSession, adminUsers, adminCreateUser, adminUpdateUser, adminResetPassword, managementFetch, qs, type AdminUserRow, type AdminRole, type Paged } from "@/lib/api";
 import s from "./admin.module.css";
-import { usePaged, SortTh, Pager, FilterBar, countActive, downloadExcel, errorText as message } from "./AdminKit";
+import { usePaged, SortTh, Pager, FilterBar, countActive, downloadExcel, useAdminFmt, STATUS_LABELS } from "./AdminKit";
 import { useCan } from "./RolesPanel";
 import { CustomerWarrantyDialog } from "./CustomerWarrantyDialog";
-import { formatPhone } from "@/lib/countries";
+import { countryFromText, formatPhone } from "@/lib/countries";
 
 type WarrantyMode = "tracked" | "serial";
-const MODE: Record<WarrantyMode, string> = { tracked: "گارانتی با ردیابی", serial: "گارانتی با سریال" };
-const num = (v: number) => v.toLocaleString("fa-IR");
-const term = (months: number) => months % 12 === 0 ? `${num(months / 12)} سال` : `${num(months)} ماه`;
+const MODE: Record<WarrantyMode, string> = { tracked: "Tracked warranty", serial: "Serial warranty" };
 type Product = { code: string; name: string; type: string; series: string; description: string; archived: boolean; updatedAt?: string;
   thicknessMil?: number | null; vlt?: number | null; irr?: number | null; uv?: number | null; tser?: number | null; warrantyMonths?: number | null; warrantyMode: WarrantyMode; groupId?: number | null };
 const empty: Product = { code: "", name: "", type: "tint", groupId: null, series: "", description: "", archived: false,
@@ -20,7 +18,11 @@ const empty: Product = { code: "", name: "", type: "tint", groupId: null, series
 const P_EMPTY = { q: "", type: "", series: "", availability: "" };
 
 export function ProductsPanel() {
+  const { t, n, date, err: fmtErr } = useAdminFmt();
   const canEdit = useCan()("products.edit");
+  const term = (months: number) => months % 12 === 0
+    ? t(months === 12 ? "{n} year" : "{n} years", { n: n(months / 12) })
+    : t(months === 1 ? "{n} month" : "{n} months", { n: n(months) });
   const [form, setForm] = useState<Product>(empty);
   const [editing, setEditing] = useState(false);
   // Months per unit of the warranty field: 12 = entered in years, 1 = in months. Stored in months.
@@ -30,7 +32,7 @@ export function ProductsPanel() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [seriesList, setSeriesList] = useState<string[]>([]);
-  // Product groups («گروه‌های محصول»): a model is filed under a group, whose type it takes.
+  // Product groups: a model is filed under a group, whose type it takes.
   const [groups, setGroups] = useState<ProductGroup[]>([]);
   useEffect(() => { productGroups().then(r => setGroups(r.items)).catch(() => {}); }, []);
   const groupName = (id?: number | null) => groups.find(g => g.id === id)?.name;
@@ -48,70 +50,70 @@ export function ProductsPanel() {
     try {
       // Everything but the model (e.g. 1015 or PC15) is editable; the model identifies the product.
       await managementFetch<Product>(editing ? `products/${encodeURIComponent(form.code)}` : "products", form, editing ? "PUT" : "POST");
-      list.reload(); setForm(empty); setEditing(false); setMsg("محصول ذخیره شد.");
-    } catch (e) { setMsg(message(e)); } finally { setBusy(false); }
+      list.reload(); setForm(empty); setEditing(false); setMsg(t("Product saved."));
+    } catch (e) { setMsg(fmtErr(e)); } finally { setBusy(false); }
   }
 
   async function remove(code: string) {
-    if (!window.confirm(`محصول ${code} برای همیشه حذف شود؟ حذف ممکن نیست اگر رولی در موجودی داشته باشد.`)) return;
+    if (!window.confirm(t("Permanently delete product {code}? It cannot be deleted if it has rolls in inventory.", { code }))) return;
     setMsg("");
-    try { await managementFetch(`products/${encodeURIComponent(code)}`, undefined, "DELETE"); setMsg("محصول حذف شد."); list.reload(); if (editing && form.code === code) { setEditing(false); setForm(empty); } }
-    catch (e) { setMsg(message(e)); }
+    try { await managementFetch(`products/${encodeURIComponent(code)}`, undefined, "DELETE"); setMsg(t("Product deleted.")); list.reload(); if (editing && form.code === code) { setEditing(false); setForm(empty); } }
+    catch (e) { setMsg(fmtErr(e)); }
   }
   const sortProps = { sort: list.sort, onSort: list.toggleSort };
   return <section>
-    <header className={s.panelHead}><div><span className={s.eyebrow}>کاتالوگ محصولات</span><h1>محصولات</h1></div></header>
-    <p className={s.empty}>هر محصول با «مدل» شناخته می‌شود و مدل تکراری ساخته نمی‌شود؛ رول‌ها زیر مدل قرار می‌گیرند. برند می‌تواند برای چند مدل یکسان باشد. محصولات فعال به‌صورت خودکار و بر اساس نوع و سری در وب‌سایت نمایش داده می‌شوند. همه فیلدها جز مدل قابل ویرایش‌اند (نوع، وقتی رولی از این مدل در موجودی باشد، تغییر نمی‌کند).</p>
+    <header className={s.panelHead}><div><span className={s.eyebrow}>{t("Product catalog")}</span><h1>{t("Products")}</h1></div></header>
+    <p className={s.empty}>{t("Each product is identified by its model code and duplicates are not allowed; rolls belong under a model. Several models can share the same brand. Active products appear automatically on the website grouped by type and series. All fields except model are editable (type cannot change once rolls exist).")}</p>
     {canEdit && <form className={`${s.card} ${s.adminForm}`} onSubmit={save}>
-      <h2>{editing ? "ویرایش محصول" : "تعریف محصول"}</h2>
+      <h2>{editing ? t("Edit product") : t("Create product")}</h2>
       <div className={s.row2}>
-        <label>مدل<input required maxLength={24} pattern="[A-Za-z0-9\-]+" title="حروف انگلیسی، عدد و خط تیره" disabled={editing} value={form.code} placeholder="مثلاً PC15 یا 1015" onChange={e => setForm({ ...form, code: e.target.value.replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\s+/g, "-").replace(/[^A-Za-z0-9-]+/g, "").toUpperCase() })} dir="ltr" /></label>
-        <label>برند<input required maxLength={120} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
-        <label>گروه محصول<select required value={form.groupId ?? ""} onChange={e => { const g = groups.find(x => x.id === Number(e.target.value)); setForm({ ...form, groupId: g?.id ?? null, type: g?.type ?? form.type }); }}>
-          <option value="">{groups.length ? "گروه را انتخاب کنید" : "ابتدا در «گروه‌های محصول» گروه تعریف کنید"}</option>
-          {groups.filter(g => !g.archived || g.id === form.groupId).map(g => <option key={g.id} value={g.id}>{g.name} ({g.type === "ppf" ? "PPF" : "فیلم شیشه"})</option>)}
+        <label>{t("Model")}<input required maxLength={24} pattern="[A-Za-z0-9\-]+" title={t("Latin letters, digits and hyphen")} disabled={editing} value={form.code} placeholder="e.g. PC15 or 1015" onChange={e => setForm({ ...form, code: e.target.value.replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\s+/g, "-").replace(/[^A-Za-z0-9-]+/g, "").toUpperCase() })} dir="ltr" /></label>
+        <label>{t("Brand")}<input required maxLength={120} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
+        <label>{t("Product group")}<select required value={form.groupId ?? ""} onChange={e => { const g = groups.find(x => x.id === Number(e.target.value)); setForm({ ...form, groupId: g?.id ?? null, type: g?.type ?? form.type }); }}>
+          <option value="">{groups.length ? t("Select a group") : t("Define a group in Product groups first")}</option>
+          {groups.filter(g => !g.archived || g.id === form.groupId).map(g => <option key={g.id} value={g.id}>{g.name} ({g.type === "ppf" ? "PPF" : t("Window film")})</option>)}
         </select></label>
-        <label>سری<input maxLength={80} list="series-options" value={form.series} onChange={e => setForm({ ...form, series: e.target.value })} /></label>
+        <label>{t("Series")}<input maxLength={80} list="series-options" value={form.series} onChange={e => setForm({ ...form, series: e.target.value })} /></label>
       </div>
       <datalist id="series-options">{seriesList.map(x => <option key={x} value={x} />)}</datalist>
-      <label>توضیحات<textarea maxLength={2000} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
-      <h3 style={{ marginTop: 8, fontWeight: 600 }}>مشخصات فنی</h3>
+      <label>{t("Description")}<textarea maxLength={2000} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
+      <h3 style={{ marginTop: 8, fontWeight: 600 }}>{t("Technical specifications")}</h3>
       <div className={s.row2} style={{ marginTop: 8 }}>
-        <label>ضخامت (Mil)<input type="number" step="0.1" min="0" max="20" placeholder="مثلاً ۲" value={form.thicknessMil ?? ""} onChange={e => setForm({ ...form, thicknessMil: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
-        <label>VLT%<input type="number" min="0" max="100" placeholder="درصد عبور نور مرئی" value={form.vlt ?? ""} onChange={e => setForm({ ...form, vlt: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
-        <label>IRR% (950nm)<input type="number" min="0" max="100" placeholder="درصد رد مادون قرمز" value={form.irr ?? ""} onChange={e => setForm({ ...form, irr: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
-        <label>UV%<input type="number" min="0" max="100" placeholder="درصد رد UV" value={form.uv ?? ""} onChange={e => setForm({ ...form, uv: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
-        <label>TSER%<input type="number" min="0" max="100" placeholder="رد کل انرژی خورشیدی" value={form.tser ?? ""} onChange={e => setForm({ ...form, tser: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
-        <label>مدت گارانتی<input type="number" min="1" max={360 / unit} step="1" placeholder={unit === 12 ? "مثلاً ۷" : "مثلاً ۳۰"} value={form.warrantyMonths != null ? form.warrantyMonths / unit : ""} onChange={e => setForm({ ...form, warrantyMonths: e.target.value ? Number(e.target.value) * unit : null })} dir="ltr" /></label>
-        <label>واحد گارانتی<select value={unit} onChange={e => { const next = Number(e.target.value) as 1 | 12; setForm({ ...form, warrantyMonths: form.warrantyMonths != null ? form.warrantyMonths / unit * next : null }); setUnit(next); }}><option value={12}>سال</option><option value={1}>ماه</option></select></label>
-        <label>نوع گارانتی<select value={form.warrantyMode} onChange={e => setForm({ ...form, warrantyMode: e.target.value as WarrantyMode })}><option value="tracked">گارانتی با ردیابی — خریداران رول را به هم انتقال می‌دهند</option><option value="serial">گارانتی با سریال — آخرین خریدار سریال را می‌زند و فعال می‌شود</option></select></label>
+        <label>{t("Thickness (Mil)")}<input type="number" step="0.1" min="0" max="20" placeholder="e.g. 2" value={form.thicknessMil ?? ""} onChange={e => setForm({ ...form, thicknessMil: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
+        <label>VLT%<input type="number" min="0" max="100" placeholder={t("Visible light transmission")} value={form.vlt ?? ""} onChange={e => setForm({ ...form, vlt: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
+        <label>IRR% (950nm)<input type="number" min="0" max="100" placeholder={t("Infrared rejection")} value={form.irr ?? ""} onChange={e => setForm({ ...form, irr: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
+        <label>UV%<input type="number" min="0" max="100" placeholder={t("UV rejection")} value={form.uv ?? ""} onChange={e => setForm({ ...form, uv: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
+        <label>TSER%<input type="number" min="0" max="100" placeholder={t("Total solar energy rejected")} value={form.tser ?? ""} onChange={e => setForm({ ...form, tser: e.target.value ? Number(e.target.value) : null })} dir="ltr" /></label>
+        <label>{t("Warranty period")}<input type="number" min="1" max={360 / unit} step="1" placeholder={unit === 12 ? "e.g. 7" : "e.g. 30"} value={form.warrantyMonths != null ? form.warrantyMonths / unit : ""} onChange={e => setForm({ ...form, warrantyMonths: e.target.value ? Number(e.target.value) * unit : null })} dir="ltr" /></label>
+        <label>{t("Warranty unit")}<select value={unit} onChange={e => { const next = Number(e.target.value) as 1 | 12; setForm({ ...form, warrantyMonths: form.warrantyMonths != null ? form.warrantyMonths / unit * next : null }); setUnit(next); }}><option value={12}>{t("Years")}</option><option value={1}>{t("Months")}</option></select></label>
+        <label>{t("Warranty mode")}<select value={form.warrantyMode} onChange={e => setForm({ ...form, warrantyMode: e.target.value as WarrantyMode })}><option value="tracked">{t("Tracked warranty — buyers transfer rolls to each other")}</option><option value="serial">{t("Serial warranty — final buyer activates by serial")}</option></select></label>
       </div>
-      {<label>وضعیت عرضه<select value={String(form.archived)} onChange={e => setForm({ ...form, archived: e.target.value === "true" })}><option value="false">فعال</option><option value="true">بایگانی — برای موجودی جدید در دسترس نیست</option></select></label>}
-      <div className={s.filters}><button className={s.btnPrimary} disabled={busy}>{busy ? "در حال ذخیره…" : "ذخیره محصول"}</button>{editing && <button type="button" className={s.ghost} onClick={() => { setEditing(false); setForm(empty); }}>لغو ویرایش</button>}</div>
+      <label>{t("Availability")}<select value={String(form.archived)} onChange={e => setForm({ ...form, archived: e.target.value === "true" })}><option value="false">{t("Active")}</option><option value="true">{t("Archived — unavailable for new inventory")}</option></select></label>
+      <div className={s.filters}><button className={s.btnPrimary} disabled={busy}>{busy ? t("Saving…") : t("Save product")}</button>{editing && <button type="button" className={s.ghost} onClick={() => { setEditing(false); setForm(empty); }}>{t("Cancel edit")}</button>}</div>
       {msg && <p role="status">{msg}</p>}
     </form>}
     <FilterBar active={countActive(f)} onClear={() => setF(P_EMPTY)}>
-      <label className={s.wide}>جستجوی محصول<input type="search" placeholder="مدل، برند، سری یا توضیحات" value={f.q} onChange={set("q")} /></label>
-      <label>نوع<select value={f.type} onChange={set("type")}><option value="">همه انواع</option><option value="tint">فیلم شیشه</option><option value="ppf">PPF</option></select></label>
-      <label>فیلتر سری<select value={f.series} onChange={set("series")}><option value="">همه سری‌ها</option>{seriesList.map(x => <option key={x} value={x}>{x}</option>)}</select></label>
-      <label>نمایش<select value={f.availability} onChange={set("availability")}><option value="">فعال و بایگانی</option><option value="active">فقط فعال</option><option value="archived">فقط بایگانی</option></select></label>
+      <label className={s.wide}>{t("Search product")}<input type="search" placeholder={t("Model, brand, series or description")} value={f.q} onChange={set("q")} /></label>
+      <label>{t("Type")}<select value={f.type} onChange={set("type")}><option value="">{t("All types")}</option><option value="tint">{t("Window film")}</option><option value="ppf">PPF</option></select></label>
+      <label>{t("Series filter")}<select value={f.series} onChange={set("series")}><option value="">{t("All series")}</option>{seriesList.map(x => <option key={x} value={x}>{x}</option>)}</select></label>
+      <label>{t("Show")}<select value={f.availability} onChange={set("availability")}><option value="">{t("Active and archived")}</option><option value="active">{t("Active only")}</option><option value="archived">{t("Archived only")}</option></select></label>
     </FilterBar>
     {list.error && <p role="alert" className={s.errorText}>{list.error}</p>}
     <div className={s.card}><table className={`${s.table} ${list.loading ? s.tableBusy : ""}`}><thead><tr>
-      <SortTh column="code" label="مدل" {...sortProps} /><SortTh column="name" label="برند" {...sortProps} /><SortTh column="type" label="گروه / نوع" {...sortProps} />
-      <SortTh column="series" label="سری" {...sortProps} /><th>VLT%</th><th>IRR%</th><th>TSER%</th><th>گارانتی</th><th>نوع گارانتی</th><th>رول‌های موجود</th><th>وضعیت</th><SortTh column="updatedAt" label="به‌روزرسانی" {...sortProps} />{canEdit && <th>عملیات</th>}</tr></thead><tbody>
-      {list.items.map(p => <tr key={p.code}><td><code dir="ltr">{p.code}</code></td><td>{p.name}</td><td>{groupName(p.groupId) ?? (p.type === "ppf" ? "PPF" : "فیلم شیشه")}</td><td>{p.series}</td>
+      <SortTh column="code" label={t("Model")} {...sortProps} /><SortTh column="name" label={t("Brand")} {...sortProps} /><SortTh column="type" label={t("Group / type")} {...sortProps} />
+      <SortTh column="series" label={t("Series")} {...sortProps} /><th>VLT%</th><th>IRR%</th><th>TSER%</th><th>{t("Warranty")}</th><th>{t("Warranty mode")}</th><th>{t("Available rolls")}</th><th>{t("Status")}</th><SortTh column="updatedAt" label={t("Updated")} {...sortProps} />{canEdit && <th>{t("Actions")}</th>}</tr></thead><tbody>
+      {list.items.map(p => <tr key={p.code}><td><code dir="ltr">{p.code}</code></td><td>{p.name}</td><td>{groupName(p.groupId) ?? (p.type === "ppf" ? "PPF" : t("Window film"))}</td><td>{p.series}</td>
         <td dir="ltr">{p.vlt != null ? p.vlt : "—"}</td><td dir="ltr">{p.irr != null ? p.irr : "—"}</td>
-        <td dir="ltr">{p.tser != null ? p.tser : "—"}</td><td>{p.warrantyMonths != null ? term(p.warrantyMonths) : "—"}</td><td>{MODE[p.warrantyMode]}</td>
-        <td><b>{num((rolls[p.code]?.active ?? 0) + (rolls[p.code]?.inactive ?? 0))}</b><small style={{ display: "block", opacity: .7 }}>{num(rolls[p.code]?.active ?? 0)} فعال · {num(rolls[p.code]?.inactive ?? 0)} غیرفعال</small></td>
-        <td><span className={s.badge} data-tone={p.archived ? "muted" : "active"}>{p.archived ? "بایگانی" : "فعال"}</span></td>
-        <td>{p.updatedAt ? new Date(p.updatedAt).toLocaleDateString(FA_DATE, IRAN_TZ) : "—"}</td>
+        <td dir="ltr">{p.tser != null ? p.tser : "—"}</td><td>{p.warrantyMonths != null ? term(p.warrantyMonths) : "—"}</td><td>{t(MODE[p.warrantyMode])}</td>
+        <td><b>{n((rolls[p.code]?.active ?? 0) + (rolls[p.code]?.inactive ?? 0))}</b><small style={{ display: "block", opacity: .7 }}>{t("{active} active · {inactive} inactive", { active: n(rolls[p.code]?.active ?? 0), inactive: n(rolls[p.code]?.inactive ?? 0) })}</small></td>
+        <td><span className={s.badge} data-tone={p.archived ? "muted" : "active"}>{p.archived ? t("Archived") : t("Active")}</span></td>
+        <td>{date(p.updatedAt)}</td>
         {canEdit && <td>
-          <button type="button" className={s.ghost} onClick={() => { setForm({ ...empty, ...p }); setUnit(p.warrantyMonths != null && p.warrantyMonths % 12 !== 0 ? 1 : 12); setEditing(true); setMsg(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}>ویرایش {p.code}</button>
-          <button type="button" className={s.danger} disabled={busy} onClick={() => remove(p.code)}>حذف</button>
+          <button type="button" className={s.ghost} onClick={() => { setForm({ ...empty, ...p }); setUnit(p.warrantyMonths != null && p.warrantyMonths % 12 !== 0 ? 1 : 12); setEditing(true); setMsg(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{t("Edit {code}", { code: p.code })}</button>
+          <button type="button" className={s.danger} disabled={busy} onClick={() => remove(p.code)}>{t("Delete")}</button>
         </td>}</tr>)}
     </tbody></table>
-      {!list.loading && list.items.length === 0 && <p className={s.empty}>{countActive(f) ? "محصولی با این فیلترها یافت نشد." : "هنوز محصولی تعریف نشده است."}</p>}
+      {!list.loading && list.items.length === 0 && <p className={s.empty}>{countActive(f) ? t("No products match these filters.") : t("No products defined yet.")}</p>}
       <Pager page={list.page} pageSize={list.pageSize} total={list.total} loading={list.loading} onPage={list.setPage} />
     </div>
   </section>;
@@ -121,10 +123,11 @@ type CustomerRecord = { code: string; owner: string; phone: string; make: string
   installer?: string; country?: string | null; filmSerial?: string; invoiceNumber?: string; createdAt?: string };
 type CustomerPage = Paged<CustomerRecord> & { phones: string[] };
 const C_EMPTY = { q: "", make: "", status: "", type: "", installer: "", country: "", installedFrom: "", installedTo: "", createdFrom: "", createdTo: "", expiringDays: "" };
-const C_STATUS: Record<string, string> = { active: "فعال", pending: "در انتظار", rejected: "رد شده" };
-const C_TYPE: Record<string, string> = { tint: "فیلم شیشه", ppf: "PPF" };
+const C_STATUS: Record<string, string> = { active: "Active", pending: "Pending", rejected: "Rejected" };
+const C_TYPE: Record<string, string> = { tint: "Window film", ppf: "PPF" };
 
 export function CustomersPanel() {
+  const { t, lang, n, date, rtl, err: fmtErr } = useAdminFmt();
   const [f, setF] = useState(C_EMPTY);
   const [phones, setPhones] = useState<string[]>([]);
   const load = useCallback(async (query: string) => {
@@ -149,69 +152,75 @@ export function CustomersPanel() {
         rows.push(...r.items);
         if (page * 200 >= r.total) break;
       }
-      downloadExcel("customers", rows.map(r => ({ ...r, status: C_STATUS[r.status] ?? r.status, type: C_TYPE[r.type] ?? r.type,
-        createdAt: r.createdAt ? new Date(r.createdAt).toLocaleDateString(FA_DATE, IRAN_TZ) : "" })), [
-        ["owner", "مشتری"], ["phone", "موبایل"], ["make", "برند خودرو"], ["model", "مدل خودرو"], ["vin", "VIN"], ["plate", "پلاک"],
-        ["code", "کد گارانتی"], ["type", "نوع محصول"], ["status", "وضعیت"], ["filmSerial", "ROLL NO"], ["invoiceNumber", "شماره فاکتور"],
-        ["installer", "نصاب"], ["country", "کشور"], ["installed", "تاریخ نصب"], ["filmEnds", "پایان گارانتی فیلم"], ["createdAt", "تاریخ ثبت"],
-      ]);
-      setExportMsg(`${fa(String(rows.length))} ردیف در فایل اکسل ذخیره شد.`);
-    } catch (e) { setExportMsg(message(e)); } finally { setExporting(false); }
+      downloadExcel("customers", rows.map(r => ({
+        ...r,
+        status: t(C_STATUS[r.status] ?? STATUS_LABELS[r.status] ?? r.status),
+        type: t(C_TYPE[r.type] ?? r.type),
+        country: r.country ? (countryFromText(r.country)?.names[lang] ?? r.country) : "",
+        createdAt: r.createdAt ? date(r.createdAt) : "",
+      })), [
+        ["owner", t("Customer")], ["phone", t("Mobile")], ["make", t("Vehicle make")], ["model", t("Vehicle model")], ["vin", "VIN"], ["plate", t("Plate")],
+        ["code", t("Warranty code")], ["type", t("Product type")], ["status", t("Status")], ["filmSerial", "ROLL NO"], ["invoiceNumber", t("Invoice number")],
+        ["installer", t("Installer")], ["country", t("Country")], ["installed", t("Installed")], ["filmEnds", t("Film warranty ends")], ["createdAt", t("Registered")],
+      ], rtl);
+      setExportMsg(t("{n} rows saved to Excel file.", { n: n(rows.length) }));
+    } catch (e) { setExportMsg(fmtErr(e)); } finally { setExporting(false); }
   }
-  return <section><header className={s.panelHead}><div><span className={s.eyebrow}>مشتریان</span><h1>مشتریان و خودروها</h1></div>
-    <button type="button" className={s.btnPrimary} onClick={exportExcel} disabled={exporting || !list.total}>{exporting ? "در حال آماده‌سازی…" : "خروجی اکسل ↓"}</button></header>
+  return <section><header className={s.panelHead}><div><span className={s.eyebrow}>{t("Customers")}</span><h1>{t("Customers & vehicles")}</h1></div>
+    <button type="button" className={s.btnPrimary} onClick={exportExcel} disabled={exporting || !list.total}>{exporting ? t("Preparing…") : t("Export Excel ↓")}</button></header>
     <FilterBar active={countActive(f)} onClear={() => setF(C_EMPTY)}>
-      <label className={s.wide}>جستجوی نام، موبایل یا VIN<input type="search" placeholder="نام، موبایل، VIN، پلاک یا کد گارانتی" value={f.q} onChange={set("q")} /></label>
-      <label>برند / مدل خودرو<input value={f.make} onChange={set("make")} /></label>
-      <label>وضعیت گارانتی<select value={f.status} onChange={set("status")}><option value="">هر وضعیت</option><option value="pending">در انتظار</option><option value="active">فعال</option><option value="rejected">رد شده</option></select></label>
-      <label>نوع محصول<select value={f.type} onChange={set("type")}><option value="">همه انواع</option><option value="tint">فیلم شیشه</option><option value="ppf">PPF</option></select></label>
-      <label>نصاب<input value={f.installer} onChange={set("installer")} placeholder="نام یا موبایل نصاب" /></label>
-      <label>کشور<input value={f.country} onChange={set("country")} /></label>
-      <label>نصب از<input type="date" value={f.installedFrom} onChange={set("installedFrom")} /></label>
-      <label>نصب تا<input type="date" value={f.installedTo} onChange={set("installedTo")} /></label>
-      <label>ثبت از<input type="date" value={f.createdFrom} onChange={set("createdFrom")} /></label>
-      <label>ثبت تا<input type="date" value={f.createdTo} onChange={set("createdTo")} /></label>
-      <label>انقضای گارانتی فیلم<select value={f.expiringDays} onChange={set("expiringDays")}><option value="">هر زمان</option><option value="30">تا ۳۰ روز آینده</option><option value="90">تا ۹۰ روز آینده</option><option value="365">تا ۱ سال آینده</option></select></label>
+      <label className={s.wide}>{t("Search name, mobile or VIN")}<input type="search" placeholder={t("Name, mobile, VIN, plate or warranty code")} value={f.q} onChange={set("q")} /></label>
+      <label>{t("Vehicle make / model")}<input value={f.make} onChange={set("make")} /></label>
+      <label>{t("Warranty status")}<select value={f.status} onChange={set("status")}><option value="">{t("Any status")}</option><option value="pending">{t("Pending")}</option><option value="active">{t("Active")}</option><option value="rejected">{t("Rejected")}</option></select></label>
+      <label>{t("Product type")}<select value={f.type} onChange={set("type")}><option value="">{t("All types")}</option><option value="tint">{t("Window film")}</option><option value="ppf">PPF</option></select></label>
+      <label>{t("Installer")}<input value={f.installer} onChange={set("installer")} placeholder={t("Installer name or mobile")} /></label>
+      <label>{t("Country")}<input value={f.country} onChange={set("country")} /></label>
+      <label>{t("Installed from")}<input type="date" value={f.installedFrom} onChange={set("installedFrom")} /></label>
+      <label>{t("Installed to")}<input type="date" value={f.installedTo} onChange={set("installedTo")} /></label>
+      <label>{t("Registered from")}<input type="date" value={f.createdFrom} onChange={set("createdFrom")} /></label>
+      <label>{t("Registered to")}<input type="date" value={f.createdTo} onChange={set("createdTo")} /></label>
+      <label>{t("Film warranty expiring")}<select value={f.expiringDays} onChange={set("expiringDays")}><option value="">{t("Any time")}</option><option value="30">{t("Within 30 days")}</option><option value="90">{t("Within 90 days")}</option><option value="365">{t("Within 1 year")}</option></select></label>
     </FilterBar>
     {list.error && <p role="alert" className={s.errorText}>{list.error}</p>}
     {exportMsg && <p role="status" className={s.okText}>{exportMsg}</p>}
-    <p className={s.empty}>{fa(String(list.total))} مشتری با این فیلترها</p>
-    <p className={s.empty}>اطلاعات مشتری از ثبت‌های گارانتی می‌آید. هر مشتری تاریخچه کامل خود را می‌بیند.</p>
+    <p className={s.empty}>{t("{n} customers match these filters", { n: n(list.total) })}</p>
+    <p className={s.empty}>{t("Customer information comes from warranty registrations. Each customer shows their full history.")}</p>
     <div className={list.loading ? s.tableBusy : ""}>
       {phones.map(phone => {
         const records = list.items.filter(r => r.phone === phone);
         if (!records.length) return null;
-        return <article className={s.card} key={phone}><h2>{records[0].owner} · <span dir="ltr">{formatPhone(phone)}</span></h2><table className={s.table}><thead><tr><th>گارانتی</th><th>خودرو</th><th>VIN</th><th>پلاک</th><th>نوع</th><th>نصب</th><th>وضعیت</th><th>پایان گارانتی</th></tr></thead><tbody>{records.map(r => <tr key={r.code}><td><button type="button" className={s.ghost} title="همه اطلاعات و عکس‌های گارانتی" onClick={() => setOpenCode(r.code)}><code dir="ltr">{r.code}</code></button></td><td>{r.make} {r.model}</td><td dir="ltr">{r.vin}</td><td dir="ltr">{r.plate}</td><td>{C_TYPE[r.type] ?? r.type}</td><td>{r.installed}</td><td><span className={s.badge} data-tone={r.status}>{fa(r.status)}</span></td><td>{r.filmEnds ?? "—"}</td></tr>)}</tbody></table></article>;
+        return <article className={s.card} key={phone}><h2>{records[0].owner} · <span dir="ltr">{formatPhone(phone)}</span></h2><table className={s.table}><thead><tr><th>{t("Warranty")}</th><th>{t("Vehicle")}</th><th>VIN</th><th>{t("Plate")}</th><th>{t("Type")}</th><th>{t("Installed")}</th><th>{t("Status")}</th><th>{t("Warranty ends")}</th></tr></thead><tbody>{records.map(r => <tr key={r.code}><td><button type="button" className={s.ghost} title={t("All warranty details and photos")} onClick={() => setOpenCode(r.code)}><code dir="ltr">{r.code}</code></button></td><td>{r.make} {r.model}</td><td dir="ltr">{r.vin}</td><td dir="ltr">{r.plate}</td><td>{t(C_TYPE[r.type] ?? r.type)}</td><td>{r.installed}</td><td><span className={s.badge} data-tone={r.status}>{t(STATUS_LABELS[r.status] ?? r.status)}</span></td><td>{r.filmEnds ?? "—"}</td></tr>)}</tbody></table></article>;
       })}
     </div>
-    {!list.loading && phones.length === 0 && <p className={s.empty}>مشتری‌ای با این فیلترها یافت نشد.</p>}
+    {!list.loading && phones.length === 0 && <p className={s.empty}>{t("No customers match these filters.")}</p>}
     {openCode && <CustomerWarrantyDialog code={openCode} onClose={() => setOpenCode(null)} />}
     <div className={s.card}><Pager page={list.page} pageSize={list.pageSize} total={list.total} loading={list.loading} onPage={list.setPage} /></div>
   </section>;
 }
 
 export function AccountPanel(_props: { role?: "superadmin" | "admin" | "counter" }) {
+  const { t, err: fmtErr } = useAdminFmt();
   const [form, setForm] = useState({ username: "admin", currentPassword: "", newPassword: "", confirm: "" });
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
   useEffect(() => { adminSession().then(r => setForm(f => ({ ...f, username: r.username }))).catch(() => {}); }, []);
   async function save(e: FormEvent) {
     e.preventDefault(); setMsg("");
-    if (form.newPassword !== form.confirm) { setMsg("رمزهای جدید یکسان نیستند."); return; }
+    if (form.newPassword !== form.confirm) { setMsg(t("New passwords do not match.")); return; }
     setBusy(true);
     try {
       await managementFetch("account/password", { username: form.username, currentPassword: form.currentPassword, newPassword: form.newPassword });
       setForm({ ...form, currentPassword: "", newPassword: "", confirm: "" });
-      setMsg("رمز عبور تغییر کرد. همه نشست‌ها خارج شدند؛ با رمز جدید وارد شوید.");
+      setMsg(t("Password changed. All sessions were signed out; sign in again with the new password."));
     }
-    catch (e) { setMsg(message(e)); } finally { setBusy(false); }
+    catch (e) { setMsg(fmtErr(e)); } finally { setBusy(false); }
   }
-  return <section><header className={s.panelHead}><h1>امنیت حساب کاربری</h1></header><form className={`${s.card} ${s.adminForm}`} onSubmit={save} style={{ maxWidth: 540 }}>
-    <label>نام کاربری حساب<input required autoComplete="username" readOnly value={form.username} dir="ltr" /></label>
-    <label>رمز عبور فعلی<input required type="password" autoComplete="current-password" value={form.currentPassword} onChange={e => setForm({ ...form, currentPassword: e.target.value })} dir="ltr" /></label>
-    <label>رمز عبور جدید<input required minLength={12} maxLength={72} type="password" autoComplete="new-password" value={form.newPassword} onChange={e => setForm({ ...form, newPassword: e.target.value })} dir="ltr" /></label>
-    <label>تأیید رمز عبور جدید<input required type="password" autoComplete="new-password" value={form.confirm} onChange={e => setForm({ ...form, confirm: e.target.value })} dir="ltr" /></label>
-    <p className={s.empty}>حداقل ۱۲ کاراکتر استفاده کنید. تغییر رمز همه نشست‌ها را خارج می‌کند. نشست‌ها پس از ۸ ساعت منقضی می‌شوند؛ ورودهای ناموفق پیاپی حساب را ۱۵ دقیقه قفل می‌کند.</p>
-    <button className={s.btnPrimary} disabled={busy}>تغییر رمز عبور</button>{msg && <p role="status">{msg}</p>}
+  return <section><header className={s.panelHead}><h1>{t("Account security")}</h1></header><form className={`${s.card} ${s.adminForm}`} onSubmit={save} style={{ maxWidth: 540 }}>
+    <label>{t("Account username")}<input required autoComplete="username" readOnly value={form.username} dir="ltr" /></label>
+    <label>{t("Current password")}<input required type="password" autoComplete="current-password" value={form.currentPassword} onChange={e => setForm({ ...form, currentPassword: e.target.value })} dir="ltr" /></label>
+    <label>{t("New password")}<input required minLength={12} maxLength={72} type="password" autoComplete="new-password" value={form.newPassword} onChange={e => setForm({ ...form, newPassword: e.target.value })} dir="ltr" /></label>
+    <label>{t("Confirm new password")}<input required type="password" autoComplete="new-password" value={form.confirm} onChange={e => setForm({ ...form, confirm: e.target.value })} dir="ltr" /></label>
+    <p className={s.empty}>{t("Use at least 12 characters. Changing the password signs out every existing session. Sessions expire after 8 hours; repeated failed sign-ins lock the account for 15 minutes.")}</p>
+    <button className={s.btnPrimary} disabled={busy}>{t("Change password")}</button>{msg && <p role="status">{msg}</p>}
   </form></section>;
 }
 
@@ -220,6 +229,7 @@ export function AccountPanel(_props: { role?: "superadmin" | "admin" | "counter"
 const U_EMPTY = { username: "", displayName: "", password: "", role: "counter" as AdminRole, active: true };
 
 export function UsersPanel() {
+  const { t, err: fmtErr } = useAdminFmt();
   const [rows, setRows] = useState<AdminUserRow[]>([]);
   const [form, setForm] = useState(U_EMPTY);
   const [msg, setMsg] = useState("");
@@ -227,51 +237,51 @@ export function UsersPanel() {
   const [resetFor, setResetFor] = useState<number | null>(null);
   const [newPassword, setNewPassword] = useState("");
 
-  const load = useCallback(() => adminUsers().then(r => setRows(r.users)).catch(e => setMsg(message(e))), []);
+  const load = useCallback(() => adminUsers().then(r => setRows(r.users)).catch(e => setMsg(fmtErr(e))), [fmtErr]);
   useEffect(() => { load(); }, [load]);
 
   async function create(e: FormEvent) {
     e.preventDefault(); setBusy(true); setMsg("");
     try {
       await adminCreateUser({ username: form.username.trim(), password: form.password, role: form.role, displayName: form.displayName.trim() || undefined, active: form.active });
-      setForm(U_EMPTY); setMsg("کاربر ساخته شد."); await load();
-    } catch (ex) { setMsg(message(ex)); } finally { setBusy(false); }
+      setForm(U_EMPTY); setMsg(t("User created.")); await load();
+    } catch (ex) { setMsg(fmtErr(ex)); } finally { setBusy(false); }
   }
 
   async function update(user: AdminUserRow, patch: { role?: AdminRole; active?: boolean }) {
     setMsg("");
-    try { await adminUpdateUser(user.id, patch); setMsg("کاربر به‌روزرسانی شد."); await load(); }
-    catch (ex) { setMsg(message(ex)); }
+    try { await adminUpdateUser(user.id, patch); setMsg(t("User updated.")); await load(); }
+    catch (ex) { setMsg(fmtErr(ex)); }
   }
 
   async function resetPassword(id: number) {
     setMsg("");
-    try { await adminResetPassword(id, newPassword); setNewPassword(""); setResetFor(null); setMsg("رمز عبور بازنشانی شد."); }
-    catch (ex) { setMsg(message(ex)); }
+    try { await adminResetPassword(id, newPassword); setNewPassword(""); setResetFor(null); setMsg(t("Password reset.")); }
+    catch (ex) { setMsg(fmtErr(ex)); }
   }
 
-  const roleName = (r: string) => (r === "superadmin" ? "مدیر کل" : r === "admin" ? "مدیر" : "کانتر");
+  const roleName = (r: string) => (r === "superadmin" ? t("Super admin") : r === "admin" ? t("Manager") : t("Counter"));
   return <section>
-    <header className={s.panelHead}><div><span className={s.eyebrow}>کاربران</span><h1>مدیریت کاربران</h1></div></header>
+    <header className={s.panelHead}><div><span className={s.eyebrow}>{t("Users")}</span><h1>{t("User management")}</h1></div></header>
     <form className={`${s.card} ${s.adminForm}`} onSubmit={create}>
-      <h2>ساخت کاربر</h2>
-      <p className={s.empty}>مدیر کل (دسترسی کامل و لیست مشتریان)، مدیر یا کانتر اضافه کنید.</p>
+      <h2>{t("Create user")}</h2>
+      <p className={s.empty}>{t("Add a super administrator (full access and customer list), manager or counter operator.")}</p>
       <div className={s.row2}>
-        <label>نام کاربری<input required minLength={3} maxLength={50} pattern="[A-Za-z0-9._-]+" autoComplete="off" value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} dir="ltr" /></label>
-        <label>نام (اختیاری)<input maxLength={100} value={form.displayName} onChange={e => setForm({ ...form, displayName: e.target.value })} /></label>
-        <label>رمز عبور<input required minLength={12} maxLength={72} type="password" autoComplete="new-password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} dir="ltr" /></label>
-        <label>نقش<select value={form.role} onChange={e => setForm({ ...form, role: e.target.value as AdminRole })}>
-          <option value="superadmin">مدیر کل — همه چیز + لیست مشتریان</option>
-          <option value="admin">مدیر — دسترسی‌ها طبق «دسترسی نقش‌ها»</option>
-          <option value="counter">کانتر — دسترسی‌ها طبق «دسترسی نقش‌ها»</option>
+        <label>{t("Username")}<input required minLength={3} maxLength={50} pattern="[A-Za-z0-9._-]+" autoComplete="off" value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} dir="ltr" /></label>
+        <label>{t("Name (optional)")}<input maxLength={100} value={form.displayName} onChange={e => setForm({ ...form, displayName: e.target.value })} /></label>
+        <label>{t("Password")}<input required minLength={12} maxLength={72} type="password" autoComplete="new-password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} dir="ltr" /></label>
+        <label>{t("Role")}<select value={form.role} onChange={e => setForm({ ...form, role: e.target.value as AdminRole })}>
+          <option value="superadmin">{t("Super admin — everything + customer list")}</option>
+          <option value="admin">{t("Manager — permissions per Role permissions")}</option>
+          <option value="counter">{t("Counter — permissions per Role permissions")}</option>
         </select></label>
-        <label>وضعیت<select value={String(form.active)} onChange={e => setForm({ ...form, active: e.target.value === "true" })}><option value="true">فعال</option><option value="false">غیرفعال</option></select></label>
+        <label>{t("Status")}<select value={String(form.active)} onChange={e => setForm({ ...form, active: e.target.value === "true" })}><option value="true">{t("Active")}</option><option value="false">{t("Inactive")}</option></select></label>
       </div>
-      <button className={s.btnPrimary} disabled={busy}>{busy ? "در حال ساخت…" : "ساخت کاربر"}</button>
+      <button className={s.btnPrimary} disabled={busy}>{busy ? t("Creating…") : t("Create user")}</button>
       {msg && <p role="status">{msg}</p>}
     </form>
     <div className={s.card}>
-      <table className={s.table}><thead><tr><th>نام کاربری</th><th>نام</th><th>نقش</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+      <table className={s.table}><thead><tr><th>{t("Username")}</th><th>{t("Name")}</th><th>{t("Role")}</th><th>{t("Status")}</th><th>{t("Actions")}</th></tr></thead>
         <tbody>{rows.map(u => <tr key={u.id}>
           <td><code dir="ltr">{u.username}</code></td>
           <td>{u.displayName ?? "—"}</td>
@@ -280,18 +290,18 @@ export function UsersPanel() {
             <option value="admin">{roleName("admin")}</option>
             <option value="counter">{roleName("counter")}</option>
           </select></td>
-          <td><span className={s.badge} data-tone={u.active ? "active" : "muted"}>{u.active ? "فعال" : "غیرفعال"}</span></td>
+          <td><span className={s.badge} data-tone={u.active ? "active" : "muted"}>{u.active ? t("Active") : t("Inactive")}</span></td>
           <td>
-            <button type="button" className={s.ghost} onClick={() => update(u, { active: !u.active })}>{u.active ? "غیرفعال" : "فعال"}</button>
-            <button type="button" className={s.ghost} onClick={() => { setResetFor(u.id); setNewPassword(""); }}>بازنشانی رمز</button>
+            <button type="button" className={s.ghost} onClick={() => update(u, { active: !u.active })}>{u.active ? t("Disable") : t("Enable")}</button>
+            <button type="button" className={s.ghost} onClick={() => { setResetFor(u.id); setNewPassword(""); }}>{t("Reset password")}</button>
           </td>
         </tr>)}</tbody></table>
-      {!rows.length && <p className={s.empty}>هنوز کاربری ثبت نشده است.</p>}
+      {!rows.length && <p className={s.empty}>{t("No users yet.")}</p>}
       {resetFor !== null && <div className={s.adminForm} style={{ marginTop: 16 }}>
-        <label>رمز عبور جدید<input type="password" minLength={12} maxLength={72} autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} dir="ltr" /></label>
+        <label>{t("New password")}<input type="password" minLength={12} maxLength={72} autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} dir="ltr" /></label>
         <div className={s.filters}>
-          <button type="button" className={s.btnPrimary} disabled={newPassword.length < 12} onClick={() => resetPassword(resetFor)}>ذخیره رمز</button>
-          <button type="button" className={s.ghost} onClick={() => setResetFor(null)}>بستن</button>
+          <button type="button" className={s.btnPrimary} disabled={newPassword.length < 12} onClick={() => resetPassword(resetFor)}>{t("Save password")}</button>
+          <button type="button" className={s.ghost} onClick={() => setResetFor(null)}>{t("Close")}</button>
         </div>
       </div>}
     </div>

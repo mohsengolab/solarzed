@@ -1,35 +1,38 @@
 "use client";
 
 import { useEffect, useState, FormEvent } from "react";
-import { adminRecipient, boxHistory, boxHolders, transferBoxes, managementFetch, BoxHistory, HolderSummary, fa, FA_DATE, IRAN_TZ } from "@/lib/api";
+import { adminRecipient, boxHistory, boxHolders, transferBoxes, managementFetch, BoxHistory, HolderSummary } from "@/lib/api";
+import type { T } from "@/lib/i18n";
 import styles from "./admin.module.css";
 import labelsStyle from "./labels.module.css";
 import SerialInput from "@/components/SerialInput";
 import { backdropProps } from "@/components/backdrop";
 import { digits, formatPhone } from "@/lib/countries";
+import { useAdminFmt } from "./AdminKit";
 
 // Server messages for a rejected batch embed serials and names, so translate the fixed fragments only.
-const FRAGMENTS: [string, string][] = [
-  ["Transfer rejected.", "انتقال رد شد."], ["already activated on a vehicle", "روی خودرو فعال شده"],
-  ["product is void", "محصول باطل شده"], ["held by", "در دست"], ["already with", "از قبل در دست"],
-  ["central warehouse", "انبار مرکزی"], ["not in your account", "در حساب شما نیست"],
-  ["Enter the receiver's mobile number.", "شماره موبایل گیرنده را وارد کنید."], ["Enter a valid mobile number.", "شماره موبایل معتبر نیست."], ["Invalid ROLL NO:", "ROLL NO نامعتبر:"], ["ROLL NO not found:", "ROLL NO یافت نشد:"],
+const FRAGMENT_KEYS = [
+  "Transfer rejected.",
+  "already activated on a vehicle",
+  "product is void",
+  "held by",
+  "already with",
+  "central warehouse",
+  "not in your account",
+  "Enter the receiver's mobile number.",
+  "Enter a valid mobile number.",
+  "Invalid ROLL NO:",
+  "ROLL NO not found:",
 ];
-const message = (error: unknown) => {
-  const text = error instanceof Error ? error.message : "The request failed.";
-  const direct = fa(text);
-  return direct !== text ? direct : FRAGMENTS.reduce((acc, [en, faText]) => acc.split(en).join(faText), text);
-};
-// A holder is a mobile (representative/shop account) with an optional display name; none = central warehouse.
-const holderName = (holder: string | null, phone?: string | null) =>
-  holder && phone && holder !== phone ? `${holder} (${formatPhone(phone)})` : holder ?? (phone && formatPhone(phone)) ?? fa("Central warehouse");
-const date = (value: string) => new Date(value).toLocaleString(FA_DATE, IRAN_TZ);
-const n = (value: number) => value.toLocaleString("fa-IR");
 
-/** ROLL NOs queued from the roll list («رول‌ها») for the transfer page. */
+// A holder is a mobile (representative/shop account) with an optional display name; none = central warehouse.
+export const formatHolderName = (t: T, holder: string | null, phone?: string | null) =>
+  holder && phone && holder !== phone ? `${holder} (${formatPhone(phone)})` : holder ?? (phone && formatPhone(phone)) ?? t("Central warehouse");
+
+/** ROLL NOs queued from the roll list for the transfer page. */
 export const TRANSFER_QUEUE = "sz-transfer-queue";
 
-/** Adds ROLL NOs to the transfer page's list and opens it («انتقال رول» in the menu). */
+/** Adds ROLL NOs to the transfer page's list and opens it. */
 export function queueTransfer(rollNos: string[]) {
   try {
     const queued: string[] = JSON.parse(sessionStorage.getItem(TRANSFER_QUEUE) ?? "[]");
@@ -43,7 +46,16 @@ export function queueTransfer(rollNos: string[]) {
  * are returned with a separate action that asks which warehouse they go to.
  */
 export default function BoxTransfers({ onChanged }: { onChanged?: () => void }) {
-  // Rolls picked with «انتقال» in the roll list or the label page.
+  const { t, n, dateTime, msg: apiMsg, err: fmtErr } = useAdminFmt();
+  const holderName = (holder: string | null, phone?: string | null) => formatHolderName(t, holder, phone);
+  const message = (error: unknown) => {
+    const text = error instanceof Error ? error.message : "The request failed.";
+    const direct = apiMsg(text);
+    if (direct !== text) return direct;
+    return FRAGMENT_KEYS.reduce((acc, key) => acc.split(key).join(t(key)), text);
+  };
+
+  // Rolls picked with Transfer in the roll list or the label page.
   const [list, setList] = useState<string[]>(() => {
     try { return typeof window === "undefined" ? [] : JSON.parse(sessionStorage.getItem(TRANSFER_QUEUE) ?? "[]"); } catch { return []; }
   });
@@ -79,11 +91,12 @@ export default function BoxTransfers({ onChanged }: { onChanged?: () => void }) 
   }, [phoneKey]);
   const recipient = found && found.phone === phoneKey ? found : null;
 
-  const loadHolders = () => boxHolders().then(result => setHolders(result.holders)).catch(ex => setError(message(ex)));
+  const loadHolders = () => boxHolders().then(result => setHolders(result.holders)).catch(ex => setError(fmtErr(ex)));
   useEffect(() => {
     loadHolders();
     managementFetch<{ warehouses: { id: number; name: string }[] }>("locations").then(r => setWarehouses(r.warehouses)).catch(() => {});
     try { sessionStorage.removeItem(TRANSFER_QUEUE); } catch { /* storage unavailable */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function run(toWarehouse: boolean) {
@@ -93,13 +106,16 @@ export default function BoxTransfers({ onChanged }: { onChanged?: () => void }) 
         serials: list, toWarehouse, toHolder: toWarehouse ? null : to || null, toPhone: toWarehouse ? null : phone, note: note || null,
         warehouseId: toWarehouse && warehouseId ? Number(warehouseId) : null,
       });
-      const sms = result.sms === "sent" ? "پیامک برای گیرنده ارسال شد."
-        : result.sms === "off" ? "پیامک ارسال نشد: الگوی «پیامک انتقال رول» در «پیامک» تنظیم نشده یا ارسال متوقف است."
-        : result.sms ? `پیامک ارسال نشد: ${fa(result.sms)}` : "";
-      setDone(`${n(result.transfers.length)} رول ${toWarehouse ? "به انبار برگشت" : "ارسال شد"} → ${holderName(result.toHolder, result.toPhone)} · ${fa("Transfer number")}: ${result.batchId}${sms && ` · ${sms}`}`);
+      const sms = result.sms === "sent" ? t("SMS sent to recipient.")
+        : result.sms === "off" ? t("SMS not sent: the roll transfer SMS pattern is not configured or sending is paused.")
+        : result.sms ? t("SMS not sent: {error}", { error: apiMsg(result.sms) }) : "";
+      const summary = toWarehouse
+        ? t("{n} rolls returned to warehouse → {to} · {ref}: {batch}", { n: n(result.transfers.length), to: holderName(result.toHolder, result.toPhone), ref: t("Transfer number"), batch: result.batchId })
+        : t("{n} rolls transferred → {to} · {ref}: {batch}", { n: n(result.transfers.length), to: holderName(result.toHolder, result.toPhone), ref: t("Transfer number"), batch: result.batchId });
+      setDone(`${summary}${sms ? ` · ${sms}` : ""}`);
       setList([]); setNote(""); setTo(""); setPhone(""); setReturning(false);
       await loadHolders(); onChanged?.();
-      if (history && result.transfers.some(t => t.labelId === history.id)) setHistory(await boxHistory(history.id));
+      if (history && result.transfers.some(tr => tr.labelId === history.id)) setHistory(await boxHistory(history.id));
     } catch (ex) { setError(message(ex)); setReturning(false); } finally { setBusy(false); }
   }
 
@@ -121,76 +137,74 @@ export default function BoxTransfers({ onChanged }: { onChanged?: () => void }) 
 
   return (
     <div>
-      <header className={styles.panelHead}><div><span className={styles.eyebrow}>انتقال رول</span><h2>ارسال رول به فروشنده / نصاب</h2></div></header>
-      <p className={labelsStyle.help} style={{ marginTop: 0 }}>رول با ROLL NO و موبایل گیرنده ارسال می‌شود: شرکت ← فروشنده ← نصاب (یا مستقیم به نصاب). فقط نصابی که رول دستش است می‌تواند گارانتی را فعال کند. رولی که برگردد با «بازگشت به انبار» دوباره موجود می‌شود.</p>
+      <header className={styles.panelHead}><div><span className={styles.eyebrow}>{t("Transfer rolls")}</span><h2>{t("Send rolls to seller / installer")}</h2></div></header>
+      <p className={labelsStyle.help} style={{ marginTop: 0 }}>{t("Rolls are transferred by ROLL NO and recipient mobile: company → seller → installer (or directly to the installer). Only the installer holding the roll can activate its warranty. Returned rolls become available again via Return to warehouse.")}</p>
       {error && <p role="alert" className={labelsStyle.error}>{error}</p>}
       {done && <p role="status" className={labelsStyle.notice}>{done}</p>}
       <form className={`${styles.card} ${styles.adminForm}`} onSubmit={send}>
-          <SerialInput label="رول‌ها" value={list} onChange={setList} />
+          <SerialInput label={t("Rolls")} value={list} onChange={setList} />
           <div className={styles.row2}>
-            <label>موبایل گیرنده<input dir="ltr" required inputMode="tel" maxLength={20} list="box-holder-phones" value={phone} onChange={e => { setPhone(e.target.value); if (recipient?.name) setTo(""); }} placeholder="+98 912 345 6789" title="شماره با کد کشور، مثلاً +98 یا +971" /></label>
-            <label>نام گیرنده (اختیاری)<input maxLength={200} value={to} readOnly={!!recipient?.name} onChange={e => setTo(e.target.value)} /></label>
+            <label>{t("Recipient mobile")}<input dir="ltr" required inputMode="tel" maxLength={20} list="box-holder-phones" value={phone} onChange={e => { setPhone(e.target.value); if (recipient?.name) setTo(""); }} placeholder="+98 912 345 6789" title={t("Number with country code, e.g. +98 or +971")} /></label>
+            <label>{t("Recipient name (optional)")}<input maxLength={200} value={to} readOnly={!!recipient?.name} onChange={e => setTo(e.target.value)} /></label>
           </div>
-          {recipient && <small style={{ marginTop: -6 }}>{recipient.registered ? <>گیرنده: <b>{recipient.name ?? "بدون نام"}</b></> : "این موبایل هنوز حساب ندارد؛ با انتقال، حساب ساخته می‌شود."}</small>}
+          {recipient && <small style={{ marginTop: -6 }}>{recipient.registered ? <>{t("Recipient")}: <b>{recipient.name ?? t("Unnamed")}</b></> : t("This mobile has no account yet; one will be created with the transfer.")}</small>}
           <datalist id="box-holder-phones">{named.filter(h => h.phone).map(h => <option key={h.phone!} value={h.phone!}>{h.holder ?? ""}</option>)}</datalist>
-          <small style={{ opacity: .7, marginTop: -6 }}>گیرنده با همین موبایل وارد سایت می‌شود و رول‌ها را در حساب خود می‌بیند.</small>
-          <label>{fa("Note (optional)")}<input maxLength={500} value={note} onChange={e => setNote(e.target.value)} /></label>
+          <small style={{ opacity: .7, marginTop: -6 }}>{t("The recipient signs in with this mobile and sees the rolls in their account.")}</small>
+          <label>{t("Note (optional)")}<input maxLength={500} value={note} onChange={e => setNote(e.target.value)} /></label>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <button className={styles.btnPrimary} style={{ flex: 1 }} disabled={busy || !list.length || !phone.trim()}>
-              {busy && !returning ? fa("Working…") : list.length ? `ارسال ${n(list.length)} رول` : "ارسال"}
+              {busy && !returning ? t("Working…") : list.length ? t("Send {n} rolls", { n: n(list.length) }) : t("Send")}
             </button>
-            <button type="button" className={styles.ghost} disabled={busy || !list.length} onClick={openReturn}>بازگشت به انبار…</button>
+            <button type="button" className={styles.ghost} disabled={busy || !list.length} onClick={openReturn}>{t("Return to warehouse…")}</button>
           </div>
         </form>
       <div className={`${styles.card} ${labelsStyle.list}`}>
-        <h2>تاریخچه یک رول</h2>
+        <h2>{t("History of a roll")}</h2>
         <form className={labelsStyle.sizes} onSubmit={e => { e.preventDefault(); showHistory(lookup); }}>
           <input dir="ltr" required placeholder="ROLL NO" value={lookup} onChange={e => setLookup(e.target.value)} />
-          <button className={styles.ghost}>{fa("Show history")}</button>
+          <button className={styles.ghost}>{t("Show history")}</button>
         </form>
         {history && <>
-          <p className={labelsStyle.help}><code dir="ltr">{history.id}</code> · {history.product} · {fa("Holder")}: <b>{holderName(history.holder, history.holderPhone)}</b>{history.activated && <> · {fa("Activated on a vehicle")}</>}</p>
+          <p className={labelsStyle.help}><code dir="ltr">{history.id}</code> · {history.product} · {t("Holder")}: <b>{holderName(history.holder, history.holderPhone)}</b>{history.activated && <> · {t("Activated on a vehicle")}</>}</p>
           {history.transfers.length ? <div className={labelsStyle.scroll}><table className={styles.table}>
-            <thead><tr><th>{fa("Date")}</th><th>{fa("From")}</th><th>{fa("To")}</th><th>{fa("By")}</th><th>{fa("Note (optional)")}</th></tr></thead>
-            <tbody>{history.transfers.map(t => <tr key={t.id}>
-              <td>{date(t.at)}<br /><small dir="ltr">{t.batchId}</small></td><td>{holderName(t.fromHolder, t.fromPhone)}</td>
-              <td>{holderName(t.toHolder, t.toPhone)}</td><td>{t.actor}</td><td>{t.note ?? "—"}</td>
+            <thead><tr><th>{t("Date")}</th><th>{t("From")}</th><th>{t("To")}</th><th>{t("By")}</th><th>{t("Note (optional)")}</th></tr></thead>
+            <tbody>{history.transfers.map(tr => <tr key={tr.id}>
+              <td>{dateTime(tr.at)}<br /><small dir="ltr">{tr.batchId}</small></td><td>{holderName(tr.fromHolder, tr.fromPhone)}</td>
+              <td>{holderName(tr.toHolder, tr.toPhone)}</td><td>{tr.actor}</td><td>{tr.note ?? "—"}</td>
             </tr>)}</tbody>
-          </table></div> : <p className={styles.empty}>{fa("No transfers recorded for this box.")}</p>}
+          </table></div> : <p className={styles.empty}>{t("No transfers recorded for this box.")}</p>}
         </>}
       </div>
-      {confirming && <div className={styles.dialog} role="dialog" aria-modal="true" aria-label="تأیید انتقال" {...backdropProps(() => !busy && setConfirming(false))}>
+      {confirming && <div className={styles.dialog} role="dialog" aria-modal="true" aria-label={t("Confirm transfer")} {...backdropProps(() => !busy && setConfirming(false))}>
         <div className={`${styles.dialogInner} ${styles.adminForm}`} style={{ maxWidth: 480 }}>
-          <h2>آیا از انتقال مطمئن هستید؟</h2>
-          <button type="button" className={styles.dialogClose} aria-label="بستن" disabled={busy} onClick={() => setConfirming(false)}>×</button>
-          <p style={{ margin: 0 }}>{n(list.length)} رول به <b>{to.trim() ? `${to.trim()} (` : ""}<span dir="ltr">{phone.trim()}</span>{to.trim() ? ")" : ""}</b> منتقل می‌شود.</p>
+          <h2>{t("Are you sure you want to transfer?")}</h2>
+          <button type="button" className={styles.dialogClose} aria-label={t("Close")} disabled={busy} onClick={() => setConfirming(false)}>×</button>
+          <p style={{ margin: 0 }}>{t("{n} rolls will be transferred to", { n: n(list.length) })} <b>{to.trim() ? `${to.trim()} (` : ""}<span dir="ltr">{phone.trim()}</span>{to.trim() ? ")" : ""}</b></p>
           <div className={labelsStyle.scroll} style={{ maxHeight: 220 }}>
             <p style={{ margin: 0, lineHeight: 1.9 }} dir="ltr">{list.map(id => <code key={id} style={{ marginInlineEnd: 8 }}>{id}</code>)}</p>
           </div>
-          {note && <p style={{ margin: 0 }}>{fa("Note (optional)")}: {note}</p>}
+          {note && <p style={{ margin: 0 }}>{t("Note (optional)")}: {note}</p>}
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <button type="button" className={styles.btnPrimary} style={{ flex: 1 }} disabled={busy} onClick={confirmSend}>{busy ? fa("Working…") : `بله، ${n(list.length)} رول منتقل شود`}</button>
-            <button type="button" className={styles.ghost} disabled={busy} onClick={() => setConfirming(false)}>انصراف</button>
+            <button type="button" className={styles.btnPrimary} style={{ flex: 1 }} disabled={busy} onClick={confirmSend}>{busy ? t("Working…") : t("Yes, transfer {n} rolls", { n: n(list.length) })}</button>
+            <button type="button" className={styles.ghost} disabled={busy} onClick={() => setConfirming(false)}>{t("Cancel")}</button>
           </div>
         </div>
       </div>}
-      {returning && <div className={styles.dialog} role="dialog" aria-modal="true" aria-label="بازگشت به انبار" {...backdropProps(() => !busy && setReturning(false))}>
+      {returning && <div className={styles.dialog} role="dialog" aria-modal="true" aria-label={t("Return to warehouse")} {...backdropProps(() => !busy && setReturning(false))}>
         <form className={`${styles.dialogInner} ${styles.adminForm}`} style={{ maxWidth: 440 }} onSubmit={e => { e.preventDefault(); run(true); }}>
-          <h2>بازگشت {n(list.length)} رول به انبار</h2>
-          <button type="button" className={styles.dialogClose} aria-label="بستن" onClick={() => setReturning(false)}>×</button>
-          <label>به کدام انبار برگردد؟
+          <h2>{t("Return {n} rolls to warehouse", { n: n(list.length) })}</h2>
+          <button type="button" className={styles.dialogClose} aria-label={t("Close")} onClick={() => setReturning(false)}>×</button>
+          <label>{t("Which warehouse should they return to?")}
             {warehouses.length
               ? <select required value={warehouseId} onChange={e => setWarehouseId(e.target.value)}>
                   {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                 </select>
-              : <input disabled value={fa("Central warehouse")} />}
+              : <input disabled value={t("Central warehouse")} />}
           </label>
-          <label>{fa("Note (optional)")}<input maxLength={500} value={note} onChange={e => setNote(e.target.value)} placeholder="مثلاً مرجوعی فروشنده" /></label>
-          <button className={styles.btnPrimary} disabled={busy}>{busy ? fa("Working…") : "ثبت بازگشت به انبار"}</button>
+          <label>{t("Note (optional)")}<input maxLength={500} value={note} onChange={e => setNote(e.target.value)} placeholder={t("e.g. seller return")} /></label>
+          <button className={styles.btnPrimary} disabled={busy}>{busy ? t("Working…") : t("Record return to warehouse")}</button>
         </form>
       </div>}
     </div>
   );
 }
-
-export { holderName };

@@ -15,8 +15,6 @@
 .option{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;font-size:14px;font-weight:400;color:var(--sz-fg-1);cursor:pointer}
 .option[aria-selected=true]{color:var(--sz-accent-fg);font-weight:600}
 .active{background:#1fc3cf1a}
-.divider{margin-bottom:8px;position:relative}
-.divider::after{content:"";position:absolute;inset-inline:0;bottom:-5px;border-bottom:1px solid rgb(var(--sz-tint) / 0.125)}
 .empty{padding:12px 10px;font-size:13px;color:var(--sz-fg-3)}
 .phone{display:flex;gap:8px;align-items:stretch}
 .phone>input{flex:1;min-width:0}

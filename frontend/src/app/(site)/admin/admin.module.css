@@ -167,8 +167,7 @@ html[data-theme="light"] .loginCard img.loginLogo {
   font-weight: 500;
   cursor: pointer;
   transition: background .12s, color .12s;
-  text-align: right;
-  direction: rtl;
+  text-align: start;
 }
 .navBtn:hover {
   background: rgb(var(--sz-tint) / 0.05);
@@ -201,7 +200,7 @@ html[data-theme="light"] .loginCard img.loginLogo {
 
 .navLabel {
   flex: 1;
-  text-align: right;
+  text-align: start;
 }
 
 /* Sidebar footer */
@@ -225,8 +224,7 @@ html[data-theme="light"] .loginCard img.loginLogo {
   font-weight: 500;
   cursor: pointer;
   transition: all .15s;
-  direction: rtl;
-  text-align: right;
+  text-align: start;
 }
 .logout:hover {
   background: rgba(248,113,113,0.08);
@@ -336,7 +334,7 @@ html[data-theme="light"] .loginCard img.loginLogo {
 
 .table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .table th {
-  text-align: right; /* RTL */
+  text-align: start;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;

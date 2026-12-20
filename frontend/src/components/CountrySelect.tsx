@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { CountryCode } from "libphonenumber-js/mobile";
-import { countries, findCountry, flagUrl, SUGGESTED, type Country } from "@/lib/countries";
+import { countries, findCountry, flagUrl, type Country } from "@/lib/countries";
+import { LOCALES } from "@/lib/i18n";
 import { useLang, useT } from "@/lib/i18n/client";
 import styles from "./CountrySelect.module.css";
 
@@ -31,10 +32,9 @@ export default function CountrySelect({ value, onChange, compact, label, id }: {
   const options = useMemo(() => {
     const all = countries();
     const q = query.trim().toLowerCase().replace(/^\+/, "");
-    const byName = (a: Country, b: Country) => a.names[lang].localeCompare(b.names[lang], lang);
+    const byName = (a: Country, b: Country) => a.names[lang].localeCompare(b.names[lang], LOCALES[lang]);
     if (!q) {
-      const top = SUGGESTED.map(c => all.find(x => x.code === c)!).filter(Boolean);
-      return [...top, ...all.filter(c => !SUGGESTED.includes(c.code)).sort(byName)];
+      return [...all].sort(byName);
     }
     return all.filter(c => c.dial.startsWith(q) || c.code.toLowerCase() === q || Object.values(c.names).some(n => n.toLowerCase().includes(q))).sort(byName);
   }, [query, lang]);
@@ -72,7 +72,7 @@ export default function CountrySelect({ value, onChange, compact, label, id }: {
         onChange={e => { setQuery(e.target.value); setActive(0); }} onKeyDown={onKey} />
       <ul ref={list} id={listId} role="listbox" className={styles.list}>
         {options.map((c, i) => <li key={c.code} id={`${listId}-${c.code}`} data-index={i} role="option" aria-selected={c.code === value}
-          className={`${styles.option} ${i === active ? styles.active : ""} ${!query && i === SUGGESTED.length - 1 ? styles.divider : ""}`}
+          className={`${styles.option} ${i === active ? styles.active : ""}`}
           onMouseEnter={() => setActive(i)} onMouseDown={e => { e.preventDefault(); choose(c); }}>
           <Flag code={c.code} /><span className={styles.name}>{c.names[lang]}</span><span className={styles.dial} dir="ltr">+{c.dial}</span>
         </li>)}

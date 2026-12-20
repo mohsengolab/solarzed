@@ -1,14 +1,13 @@
 "use client";
 
 import { useT } from "@/lib/i18n/client";
-import { usePathname } from "next/navigation";
 
 const KEY = "sz-theme";
 
 /** Day/night switch. The saved choice is applied by an inline script in the layout before first paint. */
 export default function ThemeToggle() {
   const t = useT();
-  const label = usePathname().startsWith("/admin") ? "روز / شب" : t("Day / night");
+  const label = t("Day / night");
   function toggle() {
     const root = document.documentElement;
     const next = root.dataset.theme === "light" ? "dark" : "light";

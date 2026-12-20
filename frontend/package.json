@@ -10,6 +10,7 @@
     "test:e2e": "playwright test",
     "test:stats": "playwright test --config playwright.stats.config.ts",
     "check:translations": "node scripts/check-translations.mjs",
+    "check:admin-translations": "node scripts/check-admin-translations.mjs",
     "test:i18n": "playwright test --config playwright.i18n.config.ts"
   },
   "dependencies": {

@@ -56,16 +56,18 @@ test("direct Persian landing remembers its language; switch back to English", as
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
 });
 
-test("unsupported cookie falls back to English and admin stays Persian", async ({ page, context }) => {
+test("unsupported cookie falls back to English and admin follows the active language", async ({ page, context }) => {
   await context.addCookies([{ name: "sz-lang", value: "invalid", url: "http://localhost:3107" }]);
   await page.goto("/contact");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  for (const code of ["en", "ar"] as const) {
+  for (const [code, dir, toggleLabel] of [["en", "ltr", "Day / night"], ["ar", "rtl", "نهار / ليل"], ["fa", "rtl", "روز / شب"]] as const) {
     await context.addCookies([{ name: "sz-lang", value: code, url: "http://localhost:3107" }]);
     await page.goto("/admin");
-    await expect(page.locator('[lang="fa"][dir="rtl"]')).toBeVisible();
-    await expect(page.locator(".sz-lang")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "روز / شب", exact: true })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", code);
+    await expect(page.locator("html")).toHaveAttribute("dir", dir);
+    await expect(page.locator(".sz-lang")).toBeVisible();
+    await expect(page.locator(".sz-lang select option").nth(7)).toHaveAttribute("value", "fa");
+    await expect(page.getByRole("button", { name: toggleLabel, exact: true })).toBeVisible();
   }
 });
 

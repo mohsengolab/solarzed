@@ -11,8 +11,6 @@ export type Country = { code: CountryCode; dial: string; names: Record<Lang, str
 
 import { LANGS } from "@/lib/i18n";
 const NAME_LOCALES = Object.fromEntries(LANGS.map(l => [l, l === "zh-tw" ? "zh-Hant" : l])) as Record<Lang, string>;
-/** Shown first: where Solarzed sells most. */
-export const SUGGESTED: CountryCode[] = ["IR", "IQ", "AE", "TR", "AF", "SA", "OM", "QA", "KW", "BH", "AM", "AZ"];
 
 let cache: Country[] | null = null;
 export function countries(): Country[] {

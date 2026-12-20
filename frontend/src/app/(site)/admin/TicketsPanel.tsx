@@ -1,18 +1,18 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
-import { adminTickets, adminTicketDetail, adminTicketReply, adminTicketClose, adminTicketOpen, fa, FA_DATE, IRAN_TZ, type AdminTicketRow, type AdminTicketDetail } from "@/lib/api";
+import { FormEvent, useEffect, useState } from "react";
+import { adminTickets, adminTicketDetail, adminTicketReply, adminTicketClose, adminTicketOpen, type AdminTicketRow, type AdminTicketDetail } from "@/lib/api";
 import s from "./admin.module.css";
-import { usePaged, SortTh, Pager, FilterBar, countActive, errorText } from "./AdminKit";
+import { usePaged, SortTh, Pager, FilterBar, countActive, useAdminFmt, STATUS_LABELS } from "./AdminKit";
 import { useCan } from "./RolesPanel";
-import { formatPhone } from "@/lib/countries";
+import { countryFromText, formatPhone } from "@/lib/countries";
 
 const T_EMPTY = { q: "" };
-const DEPARTMENT: Record<string, string> = { support: "پشتیبانی", sales: "فروش" };
-const date = (value: string) => new Date(value).toLocaleString(FA_DATE, IRAN_TZ);
+const DEPARTMENT: Record<string, string> = { support: "Support", sales: "Sales" };
 
 /** Support inbox: every ticket shows who is writing (mobile, name, profile) — never masked. */
 export default function TicketsPanel() {
+  const { t, lang, n, dateTime, err: fmtErr } = useAdminFmt();
   const canReply = useCan()("tickets.edit");
   const [status, setStatus] = useState("");
   const [department, setDepartment] = useState("");
@@ -26,14 +26,13 @@ export default function TicketsPanel() {
   const set = (k: keyof typeof T_EMPTY) => (e: { target: { value: string } }) => setF(p => ({ ...p, [k]: e.target.value }));
 
   useEffect(() => {
-    if (selectedId == null) { setDetail(null); return; }
+    if (selectedId == null) return;
     let live = true;
-    setDetail(null); setReply(""); setMsg("");
     adminTicketDetail(selectedId)
       .then(d => { if (live) setDetail(d); })
-      .catch(e => { if (live) setMsg(fa(errorText(e))); });
+      .catch(e => { if (live) setMsg(fmtErr(e)); });
     return () => { live = false; };
-  }, [selectedId]);
+  }, [selectedId, fmtErr]);
 
   // Keep the open conversation and the inbox live, so a user's follow-up shows without a reload.
   const reloadList = list.reload;
@@ -51,15 +50,15 @@ export default function TicketsPanel() {
     return () => { live = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, [selectedId, reloadList]);
 
-  async function refresh(selectedId: number) {
-    setDetail(await adminTicketDetail(selectedId));
+  async function refresh(id: number) {
+    setDetail(await adminTicketDetail(id));
   }
 
   async function act(action: () => Promise<unknown>) {
     if (selectedId == null) return;
     setBusy(true); setMsg("");
     try { await action(); await refresh(selectedId); await list.reload(); }
-    catch (e) { setMsg(fa(errorText(e))); }
+    catch (e) { setMsg(fmtErr(e)); }
     finally { setBusy(false); }
   }
 
@@ -72,67 +71,67 @@ export default function TicketsPanel() {
   const tone: Record<string, string> = { open: "pending", answered: "active", closed: "muted" };
   const sortProps = { sort: list.sort, onSort: list.toggleSort };
   return <section>
-    <header className={s.panelHead}><div><span className={s.eyebrow}>پشتیبانی</span><h1>تیکت‌های پشتیبانی</h1></div></header>
-    <p className={s.empty}>هر تیکت شامل موبایل، نام و مشخصات نویسنده است؛ هر کسی که گفتگو را می‌بیند می‌داند با چه کسی صحبت می‌کند.</p>
-    <div className={s.filters} role="group" aria-label="وضعیت تیکت">
-      {[["", "همه"], ["open", "باز"], ["answered", "پاسخ داده شد"], ["closed", "بسته"]].map(([value, label]) => (
-        <button key={value} type="button" onClick={() => setStatus(value)} className={status === value ? s.segActive : s.seg} aria-pressed={status === value}>{label}</button>
+    <header className={s.panelHead}><div><span className={s.eyebrow}>{t("Support")}</span><h1>{t("Support tickets")}</h1></div></header>
+    <p className={s.empty}>{t("Every ticket includes the author's mobile, name and profile details so anyone viewing the conversation knows who they are speaking with.")}</p>
+    <div className={s.filters} role="group" aria-label={t("Ticket status")}>
+      {[["", "All"], ["open", "Open"], ["answered", "Answered"], ["closed", "Closed"]].map(([value, label]) => (
+        <button key={value} type="button" onClick={() => setStatus(value)} className={status === value ? s.segActive : s.seg} aria-pressed={status === value}>{t(label)}</button>
       ))}
     </div>
-    <div className={s.filters} role="group" aria-label="واحد">
-      {[["", "همه واحدها"], ["support", "پشتیبانی"], ["sales", "فروش"]].map(([value, label]) => (
-        <button key={value} type="button" onClick={() => setDepartment(value)} className={department === value ? s.segActive : s.seg} aria-pressed={department === value}>{label}</button>
+    <div className={s.filters} role="group" aria-label={t("Department")}>
+      {[["", "All departments"], ["support", "Support"], ["sales", "Sales"]].map(([value, label]) => (
+        <button key={value} type="button" onClick={() => setDepartment(value)} className={department === value ? s.segActive : s.seg} aria-pressed={department === value}>{t(label)}</button>
       ))}
     </div>
     <FilterBar active={countActive(f)} onClear={() => setF(T_EMPTY)}>
-      <label className={s.wide}>جستجوی تیکت<input type="search" placeholder="کد، موضوع، موبایل، ایمیل یا نام" value={f.q} onChange={set("q")} /></label>
+      <label className={s.wide}>{t("Search tickets")}<input type="search" placeholder={t("Code, subject, mobile, email or name")} value={f.q} onChange={set("q")} /></label>
     </FilterBar>
     {list.error && <p role="alert" className={s.errorText}>{list.error}</p>}
     <div className={s.card}>
       <table className={`${s.table} ${list.loading ? s.tableBusy : ""}`}>
-        <thead><tr><SortTh column="code" label="کد" {...sortProps} /><SortTh column="subject" label="موضوع" {...sortProps} />
-          <SortTh column="department" label="واحد" {...sortProps} />
-          <th>نویسنده</th><th>تماس</th><SortTh column="status" label="وضعیت" {...sortProps} />
-          <th>پاسخ‌ها</th><SortTh column="updatedAt" label="آخرین فعالیت" {...sortProps} /></tr></thead>
+        <thead><tr><SortTh column="code" label={t("Code")} {...sortProps} /><SortTh column="subject" label={t("Subject")} {...sortProps} />
+          <SortTh column="department" label={t("Department")} {...sortProps} />
+          <th>{t("Author")}</th><th>{t("Contact")}</th><SortTh column="status" label={t("Status")} {...sortProps} />
+          <th>{t("Replies")}</th><SortTh column="updatedAt" label={t("Last activity")} {...sortProps} /></tr></thead>
         <tbody>
-          {list.items.map(t => (
-            <tr key={t.id} onClick={() => setSelectedId(t.id)} style={{ cursor: "pointer" }}>
-              <td><code dir="ltr">{t.code}</code></td>
-              <td>{t.subject}</td>
-              <td>{DEPARTMENT[t.department] ?? t.department}</td>
-              <td>{[t.firstName, t.lastName].filter(Boolean).join(" ") || "—"}</td>
-              <td dir="ltr">{t.userPhone ? formatPhone(t.userPhone) : t.userEmail ?? "—"}</td>
-              <td><span className={s.badge} data-tone={tone[t.status] ?? "muted"}>{fa(t.status)}</span></td>
-              <td>{t.replies.toLocaleString("fa-IR")}</td>
-              <td>{date(t.updatedAt)}</td>
+          {list.items.map(row => (
+            <tr key={row.id} onClick={() => { setDetail(null); setReply(""); setMsg(""); setSelectedId(row.id); }} style={{ cursor: "pointer" }}>
+              <td><code dir="ltr">{row.code}</code></td>
+              <td>{row.subject}</td>
+              <td>{t(DEPARTMENT[row.department] ?? row.department)}</td>
+              <td>{[row.firstName, row.lastName].filter(Boolean).join(" ") || "—"}</td>
+              <td dir="ltr">{row.userPhone ? formatPhone(row.userPhone) : row.userEmail ?? "—"}</td>
+              <td><span className={s.badge} data-tone={tone[row.status] ?? "muted"}>{t(STATUS_LABELS[row.status] ?? row.status)}</span></td>
+              <td>{n(row.replies)}</td>
+              <td>{dateTime(row.updatedAt)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      {!list.loading && !list.items.length && <p className={s.empty}>تیکتی با این فیلترها یافت نشد.</p>}
+      {!list.loading && !list.items.length && <p className={s.empty}>{t("No tickets match these filters.")}</p>}
       <Pager page={list.page} pageSize={list.pageSize} total={list.total} loading={list.loading} onPage={list.setPage} />
     </div>
 
     {selectedId != null && <div className={s.card} style={{ marginTop: 20 }}>
-      {!detail ? <p className={s.loading}>{fa("Loading…")}</p> : <>
+      {!detail ? <p className={s.loading}>{t("Loading…")}</p> : <>
         <div className={s.panelHead}>
-          <h2>{detail.ticket.subject} · <code dir="ltr">{detail.ticket.code}</code> · <span className={s.badge} data-tone={detail.ticket.department === "sales" ? "active" : "pending"}>واحد {DEPARTMENT[detail.ticket.department] ?? detail.ticket.department}</span></h2>
+          <h2>{detail.ticket.subject} · <code dir="ltr">{detail.ticket.code}</code> · <span className={s.badge} data-tone={detail.ticket.department === "sales" ? "active" : "pending"}>{t(DEPARTMENT[detail.ticket.department] ?? detail.ticket.department)}</span></h2>
           <div className={s.filters}>
             {canReply && (detail.ticket.status !== "closed"
-              ? <button type="button" className={s.ghost} disabled={busy} onClick={() => act(() => adminTicketClose(selectedId))}>بستن تیکت</button>
-              : <button type="button" className={s.ghost} disabled={busy} onClick={() => act(() => adminTicketOpen(selectedId))}>بازگشایی</button>)}
-            <button type="button" className={s.ghost} onClick={() => setSelectedId(null)}>بستن گفتگو</button>
+              ? <button type="button" className={s.ghost} disabled={busy} onClick={() => act(() => adminTicketClose(selectedId))}>{t("Close ticket")}</button>
+              : <button type="button" className={s.ghost} disabled={busy} onClick={() => act(() => adminTicketOpen(selectedId))}>{t("Reopen")}</button>)}
+            <button type="button" className={s.ghost} onClick={() => { setSelectedId(null); setDetail(null); setReply(""); setMsg(""); }}>{t("Close conversation")}</button>
           </div>
         </div>
         <p className={s.empty}>
-          {[detail.ticket.userPhone && `موبایل: ${formatPhone(detail.ticket.userPhone)}`, detail.ticket.userEmail && `ایمیل: ${detail.ticket.userEmail}`].filter(Boolean).join(" · ") || "—"}
+          {[detail.ticket.userPhone && `${t("Mobile")}: ${formatPhone(detail.ticket.userPhone)}`, detail.ticket.userEmail && `${t("Email")}: ${detail.ticket.userEmail}`].filter(Boolean).join(" · ") || "—"}
         </p>
         {(detail.ticket.firstName || detail.ticket.lastName || detail.ticket.country || detail.ticket.city || detail.ticket.job) && <p className={s.empty}>
-          {[[detail.ticket.firstName, detail.ticket.lastName].filter(Boolean).join(" "), detail.ticket.country, detail.ticket.city, detail.ticket.job].filter(Boolean).join(" · ")}
+          {[[detail.ticket.firstName, detail.ticket.lastName].filter(Boolean).join(" "), detail.ticket.country ? (countryFromText(detail.ticket.country)?.names[lang] ?? detail.ticket.country) : "", detail.ticket.city, detail.ticket.job].filter(Boolean).join(" · ")}
         </p>}
         {detail.profile && (detail.profile.phone || detail.profile.email || detail.profile.lastLoginAt) && <p className={s.empty}>
-          پروفایل فعلی: {[detail.profile.phone, detail.profile.email].filter(Boolean).join(" · ") || "—"}
-          {detail.profile.lastLoginAt ? ` · آخرین ورود: ${date(detail.profile.lastLoginAt)}` : ""}
+          {t("Current profile")}: {[detail.profile.phone, detail.profile.email].filter(Boolean).join(" · ") || "—"}
+          {detail.profile.lastLoginAt ? ` · ${t("Last login")}: ${dateTime(detail.profile.lastLoginAt)}` : ""}
         </p>}
         <div style={{ display: "grid", gap: 12, margin: "18px 0" }}>
           {detail.replies.map(r => (
@@ -142,15 +141,15 @@ export default function TicketsPanel() {
               border: `1px solid ${r.author === "staff" ? "rgba(31,195,207,.35)" : "rgba(255,255,255,.12)"}`,
               borderRadius: 12, padding: "10px 14px",
             }}>
-              <b style={{ fontSize: 12 }}>{r.author === "staff" ? `${DEPARTMENT[detail.ticket.department] ?? "پشتیبانی"}${r.authorLabel ? ` · ${r.authorLabel}` : ""}` : [detail.ticket.firstName, detail.ticket.lastName].filter(Boolean).join(" ") || "کاربر"}</b>
+              <b style={{ fontSize: 12 }}>{r.author === "staff" ? `${t(DEPARTMENT[detail.ticket.department] ?? "Support")}${r.authorLabel ? ` · ${r.authorLabel}` : ""}` : [detail.ticket.firstName, detail.ticket.lastName].filter(Boolean).join(" ") || t("User")}</b>
               <p style={{ margin: "6px 0", whiteSpace: "pre-wrap" }}>{r.message}</p>
-              <span style={{ fontSize: 11, opacity: .6 }}>{date(r.createdAt)}</span>
+              <span style={{ fontSize: 11, opacity: .6 }}>{dateTime(r.createdAt)}</span>
             </article>
           ))}
         </div>
         {canReply && <form onSubmit={sendReply} className={s.adminForm}>
-          <label>پاسخ شما<textarea rows={3} maxLength={4000} required value={reply} onChange={e => setReply(e.target.value)} /></label>
-          <button type="submit" className={s.btnPrimary} disabled={busy || !reply.trim()}>{busy ? "در حال ارسال…" : "ارسال پاسخ"}</button>
+          <label>{t("Your reply")}<textarea rows={3} maxLength={4000} required value={reply} onChange={e => setReply(e.target.value)} /></label>
+          <button type="submit" className={s.btnPrimary} disabled={busy || !reply.trim()}>{busy ? t("Sending…") : t("Send reply")}</button>
         </form>}
       </>}
       {msg && <p role="alert" className={s.errorText}>{msg}</p>}

@@ -13,8 +13,7 @@ export function ThemeInit() {
 }
 
 /**
- * Day/night button with the language switch under it, fixed in the same corner of every page.
- * The day/night button comes first so it stays put on /admin, where the language switch is hidden.
+ * Day/night button and language switch, fixed in the same corner of every page including /admin.
  */
 export default function SiteControls() {
   return (

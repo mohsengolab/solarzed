@@ -1,18 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { warehouseRolls, FA_DATE, IRAN_TZ, type WarehouseRoll } from "@/lib/api";
-import { errorText } from "./AdminKit";
+import { warehouseRolls, type WarehouseRoll } from "@/lib/api";
+import { useAdminFmt, STATUS_LABELS } from "./AdminKit";
 import { backdropProps } from "@/components/backdrop";
 import s from "./admin.module.css";
 
 type ModelSummary = { model: string; rolls: number; meters: number };
-
-function formatType(type: string): string {
-  if (type === "tint") return "فیلم شیشه";
-  if (type === "ppf") return "PPF";
-  return type;
-}
 
 function formatDimensions(widthCm: number | null, lengthM: number | null): string {
   const w = widthCm !== null ? String(widthCm) : "—";
@@ -27,6 +21,8 @@ export function WarehouseRollsDialog({
   warehouse: { id: number; name: string };
   onClose: () => void;
 }) {
+  const { t, n, date, err: fmtErr } = useAdminFmt();
+  const formatType = (type: string) => type === "tint" ? t("Window film") : type === "ppf" ? "PPF" : type;
   const [items, setItems] = useState<WarehouseRoll[]>([]);
   const [models, setModels] = useState<ModelSummary[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -45,7 +41,7 @@ export function WarehouseRollsDialog({
         setError(null);
       } catch (e: unknown) {
         if (!active) return;
-        setError(errorText(e, "خطا در دریافت موجودی انبار"));
+        setError(fmtErr(e, "Failed to load warehouse stock."));
       } finally {
         if (active) setLoading(false);
       }
@@ -56,7 +52,7 @@ export function WarehouseRollsDialog({
     return () => {
       active = false;
     };
-  }, [warehouse.id]);
+  }, [warehouse.id, fmtErr]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -74,21 +70,21 @@ export function WarehouseRollsDialog({
       className={s.dialog}
       role="dialog"
       aria-modal="true"
-      aria-label={"موجودی " + warehouse.name}
+      aria-label={t("Stock of {name}", { name: warehouse.name })}
       {...backdropProps(onClose)}
     >
       <div className={s.dialogInner} style={{ maxWidth: 1000, width: "100%" }}>
         <button
           type="button"
           className={s.dialogClose}
-          aria-label="بستن"
+          aria-label={t("Close")}
           onClick={onClose}
         >
           ×
         </button>
-        <h2>موجودی {warehouse.name}</h2>
+        <h2>{t("Stock of {name}", { name: warehouse.name })}</h2>
 
-        {loading && <p className={s.empty}>در حال بارگذاری…</p>}
+        {loading && <p className={s.empty}>{t("Loading…")}</p>}
 
         {!loading && error && (
           <p role="alert" className={s.errorText}>
@@ -99,7 +95,7 @@ export function WarehouseRollsDialog({
         {!loading && !error && (
           <>
             <p className={s.empty}>
-              تعداد کل رول‌ها: {items.length.toLocaleString("fa-IR")}
+              {t("Total rolls: {n}", { n: n(items.length) })}
             </p>
 
             {models.length > 0 && (
@@ -107,21 +103,18 @@ export function WarehouseRollsDialog({
                 <table className={s.table}>
                   <thead>
                     <tr>
-                      <th>مدل</th>
-                      <th>تعداد رول</th>
-                      <th>مجموع متراژ</th>
+                      <th>{t("Model")}</th>
+                      <th>{t("Roll count")}</th>
+                      <th>{t("Total length")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {models.map((m) => (
                       <tr key={m.model}>
                         <td>{m.model}</td>
-                        <td>{m.rolls.toLocaleString("fa-IR")}</td>
+                        <td>{n(m.rolls)}</td>
                         <td>
-                          {m.meters.toLocaleString("fa-IR", {
-                            maximumFractionDigits: 1,
-                          })}{" "}
-                          متر
+                          {t("{n} m", { n: n(m.meters, { maximumFractionDigits: 1 }) })}
                         </td>
                       </tr>
                     ))}
@@ -135,15 +128,15 @@ export function WarehouseRollsDialog({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="جستجوی ROLL NO، مدل یا Batch"
-                aria-label="جستجوی ROLL NO، مدل یا Batch"
+                placeholder={t("Search ROLL NO, model or Batch")}
+                aria-label={t("Search ROLL NO, model or Batch")}
               />
             </div>
 
             {items.length === 0 ? (
-              <p className={s.empty}>رولی در این انبار نیست.</p>
+              <p className={s.empty}>{t("No rolls in this warehouse.")}</p>
             ) : filtered.length === 0 ? (
-              <p className={s.empty}>موردی یافت نشد.</p>
+              <p className={s.empty}>{t("No items found.")}</p>
             ) : (
               <div style={{ overflowX: "auto" }}>
                 <table className={s.table}>
@@ -151,20 +144,20 @@ export function WarehouseRollsDialog({
                     <tr>
                       <th>#</th>
                       <th>ROLL NO</th>
-                      <th>مدل</th>
-                      <th>نوع</th>
-                      <th>Batch</th>
-                      <th>ابعاد</th>
+                      <th>{t("Model")}</th>
+                      <th>{t("Type")}</th>
+                      <th>{t("Batch")}</th>
+                      <th>{t("Size")}</th>
                       <th>QC</th>
-                      <th>کارت</th>
-                      <th>نصب‌ها</th>
-                      <th>دریافت</th>
+                      <th>{t("Card")}</th>
+                      <th>{t("Installations")}</th>
+                      <th>{t("Received")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filtered.map((item) => (
                       <tr key={item.number}>
-                        <td>{item.number.toLocaleString("fa-IR")}</td>
+                        <td>{n(item.number)}</td>
                         <td>
                           {item.rollNo ? (
                             <code dir="ltr">{item.rollNo}</code>
@@ -178,15 +171,10 @@ export function WarehouseRollsDialog({
                         <td dir="ltr">
                           {formatDimensions(item.widthCm, item.lengthM)}
                         </td>
-                        <td>{item.qc}</td>
-                        <td>{item.cards > 0 ? "صادر شده" : "—"}</td>
-                        <td>{item.installs.toLocaleString("fa-IR")}</td>
-                        <td>
-                          {new Date(item.receivedAt).toLocaleDateString(
-                            FA_DATE,
-                            IRAN_TZ
-                          )}
-                        </td>
+                        <td>{t(STATUS_LABELS[item.qc] ?? item.qc)}</td>
+                        <td>{item.cards > 0 ? t("Issued") : "—"}</td>
+                        <td>{n(item.installs)}</td>
+                        <td>{date(item.receivedAt)}</td>
                       </tr>
                     ))}
                   </tbody>

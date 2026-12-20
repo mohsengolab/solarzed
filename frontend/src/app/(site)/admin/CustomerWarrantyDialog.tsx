@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { adminWarranties, warrantyCard, qs, fa, type WarrantyCard } from "@/lib/api";
-import { errorText } from "./AdminKit";
+import { adminWarranties, warrantyCard, qs, type WarrantyCard } from "@/lib/api";
+import { useAdminFmt, STATUS_LABELS, FLAG_LABELS } from "./AdminKit";
 import { WarrantyPhotos } from "./PartnersPanels";
-import { formatPhone } from "@/lib/countries";
+import { countryFromText, formatPhone } from "@/lib/countries";
 import { backdropProps } from "@/components/backdrop";
 import s from "./admin.module.css";
 
@@ -63,14 +63,6 @@ function parseFlags(raw: string): string[] {
   }
 }
 
-function formatCreatedAt(raw: string): string | null {
-  const t = raw.trim();
-  if (!t) return null;
-  const d = new Date(t);
-  if (Number.isNaN(d.getTime())) return t;
-  return d.toLocaleDateString("fa-IR-u-ca-gregory", { timeZone: "Asia/Tehran" });
-}
-
 export function CustomerWarrantyDialog({
   code,
   onClose,
@@ -78,6 +70,7 @@ export function CustomerWarrantyDialog({
   code: string;
   onClose: () => void;
 }) {
+  const { t, lang, date, err: fmtErr } = useAdminFmt();
   const [data, setData] = useState<LoadedData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -94,7 +87,7 @@ export function CustomerWarrantyDialog({
           if (r.items.length === 1) {
             idx = 0;
           } else {
-            throw new Error("گارانتی پیدا نشد.");
+            throw new Error("Warranty not found.");
           }
         }
         const row = r.items[idx];
@@ -117,7 +110,7 @@ export function CustomerWarrantyDialog({
       } catch (e: unknown) {
         if (!cancelled) {
           setData(null);
-          setError(errorText(e, "خطا در دریافت اطلاعات گارانتی."));
+          setError(fmtErr(e, "Failed to load warranty details."));
           setLoading(false);
         }
       }
@@ -128,7 +121,7 @@ export function CustomerWarrantyDialog({
     return () => {
       cancelled = true;
     };
-  }, [code]);
+  }, [code, fmtErr]);
 
   const groups: GroupDef[] = [];
   let flags: string[] = [];
@@ -146,36 +139,37 @@ export function CustomerWarrantyDialog({
     };
 
     const ownerItems: GroupItem[] = [];
-    addItem(ownerItems, "نام", strVal(row.owner));
+    addItem(ownerItems, t("Name"), strVal(row.owner));
     const phone = strVal(row.phone);
-    addItem(ownerItems, "موبایل", phone ? formatPhone(phone) : null, true);
+    addItem(ownerItems, t("Mobile"), phone ? formatPhone(phone) : null, true);
 
     const carItems: GroupItem[] = [];
-    addItem(carItems, "برند", strVal(row.make));
-    addItem(carItems, "مدل", strVal(row.model));
-    addItem(carItems, "پلاک", strVal(row.plate), true);
+    addItem(carItems, t("Make"), strVal(row.make));
+    addItem(carItems, t("Model"), strVal(row.model));
+    addItem(carItems, t("Plate"), strVal(row.plate), true);
     addItem(carItems, "VIN", strVal(row.vin), true);
 
     const installItems: GroupItem[] = [];
-    addItem(installItems, "نصاب", strVal(row.installer));
-    addItem(installItems, "تاریخ نصب", strVal(row.installed), true);
-    addItem(installItems, "کشور", strVal(row.country) ?? strVal(card?.country));
-    addItem(installItems, "فروشنده", strVal(row.sellerName));
+    addItem(installItems, t("Installer"), strVal(row.installer));
+    addItem(installItems, t("Installed"), strVal(row.installed), true);
+    const rawCountry = strVal(row.country) ?? strVal(card?.country);
+    addItem(installItems, t("Country"), rawCountry ? (countryFromText(rawCountry)?.names[lang] ?? rawCountry) : null);
+    addItem(installItems, t("Seller"), strVal(row.sellerName));
     const sellerPhone = strVal(row.sellerPhone);
-    addItem(installItems, "موبایل فروشنده", sellerPhone ? formatPhone(sellerPhone) : null, true);
+    addItem(installItems, t("Seller mobile"), sellerPhone ? formatPhone(sellerPhone) : null, true);
     const usedLengthM = strVal(row.usedLengthM);
-    addItem(installItems, "متراژ مصرفی", usedLengthM ? `${usedLengthM} متر` : null);
+    addItem(installItems, t("Used length"), usedLengthM ? t("{n} m", { n: usedLengthM }) : null);
 
     const filmItems: GroupItem[] = [];
-    addItem(filmItems, "محصول", strVal(card?.product));
-    addItem(filmItems, "سری", strVal(card?.series));
+    addItem(filmItems, t("Product"), strVal(card?.product));
+    addItem(filmItems, t("Series"), strVal(card?.series));
     addItem(filmItems, "ROLL NO", strVal(row.filmSerial), true);
-    addItem(filmItems, "شماره فاکتور", strVal(row.invoiceNumber), true);
+    addItem(filmItems, t("Invoice number"), strVal(row.invoiceNumber), true);
     addItem(filmItems, "Serial Number", strVal(row.rollId), true);
 
     const coverageItems: GroupItem[] = [];
-    addItem(coverageItems, "پایان گارانتی فیلم", strVal(row.filmEnds) ?? strVal(card?.coverage?.filmEnds));
-    addItem(coverageItems, "پایان گارانتی نصب", strVal(card?.coverage?.installEnds));
+    addItem(coverageItems, t("Film warranty ends"), strVal(row.filmEnds) ?? strVal(card?.coverage?.filmEnds));
+    addItem(coverageItems, t("Installation warranty ends"), strVal(card?.coverage?.installEnds));
 
     const specItems: GroupItem[] = [];
     if (card?.specs) {
@@ -183,28 +177,29 @@ export function CustomerWarrantyDialog({
         addItem(specItems, "VLT", `${card.specs.vlt}%`);
       }
       if (card.specs.irr !== null && card.specs.irr !== undefined) {
-        addItem(specItems, "رد IR", `${card.specs.irr}%`);
+        addItem(specItems, t("IR rejection"), `${card.specs.irr}%`);
       }
       if (card.specs.uvr !== null && card.specs.uvr !== undefined) {
-        addItem(specItems, "رد UV", `${card.specs.uvr}%`);
+        addItem(specItems, t("UV rejection"), `${card.specs.uvr}%`);
       }
       if (card.specs.thicknessMil !== null && card.specs.thicknessMil !== undefined) {
-        addItem(specItems, "ضخامت", `${card.specs.thicknessMil} میل`);
+        addItem(specItems, t("Thickness"), t("{n} mil", { n: card.specs.thicknessMil }));
       }
     }
 
     const reviewItems: GroupItem[] = [];
-    addItem(reviewItems, "تأییدکننده", strVal(row.reviewedBy));
-    addItem(reviewItems, "تاریخ ثبت", formatCreatedAt(row.createdAt));
+    addItem(reviewItems, t("Reviewed by"), strVal(row.reviewedBy));
+    const createdAt = strVal(row.createdAt);
+    addItem(reviewItems, t("Registered"), createdAt ? (Number.isNaN(new Date(createdAt).getTime()) ? createdAt : date(createdAt)) : null);
 
     const allGroups: GroupDef[] = [
-      { title: "مالک", items: ownerItems },
-      { title: "خودرو", items: carItems },
-      { title: "نصب", items: installItems },
-      { title: "فیلم و فاکتور", items: filmItems },
-      { title: "پوشش گارانتی", items: coverageItems },
-      { title: "مشخصات فیلم", items: specItems },
-      { title: "بررسی", items: reviewItems },
+      { title: t("Owner"), items: ownerItems },
+      { title: t("Vehicle"), items: carItems },
+      { title: t("Installation"), items: installItems },
+      { title: t("Film & invoice"), items: filmItems },
+      { title: t("Warranty coverage"), items: coverageItems },
+      { title: t("Film specs"), items: specItems },
+      { title: t("Review"), items: reviewItems },
     ];
 
     for (const g of allGroups) {
@@ -219,20 +214,20 @@ export function CustomerWarrantyDialog({
       className={s.dialog}
       role="dialog"
       aria-modal="true"
-      aria-label="جزئیات گارانتی"
+      aria-label={t("Warranty details")}
       {...backdropProps(onClose)}
     >
       <div className={s.dialogInner} style={{ maxWidth: 900, width: "100%" }}>
         <button
           type="button"
           className={s.dialogClose}
-          aria-label="بستن"
+          aria-label={t("Close")}
           onClick={onClose}
         >
           ×
         </button>
 
-        {loading && <p className={s.empty}>در حال بارگذاری…</p>}
+        {loading && <p className={s.empty}>{t("Loading…")}</p>}
 
         {!loading && error && (
           <p role="alert" className={s.errorText}>
@@ -243,29 +238,29 @@ export function CustomerWarrantyDialog({
         {!loading && !error && data && (
           <>
             <header className={s.wHead}>
-              <span className={s.eyebrow}>جزئیات گارانتی</span>
+              <span className={s.eyebrow}>{t("Warranty details")}</span>
               <h2>
                 <code dir="ltr">{data.row.code}</code>
               </h2>
               <div className={s.wMeta}>
                 <span className={s.badge} data-tone={data.row.status}>
-                  {fa(data.row.status)}
+                  {t(STATUS_LABELS[data.row.status] ?? data.row.status)}
                 </span>
                 <span className={s.wChip}>
-                  {data.row.type === "ppf" ? "PPF" : "فیلم شیشه"}
+                  {data.row.type === "ppf" ? "PPF" : t("Window film")}
                 </span>
                 {strVal(data.row.filmEnds) && (
-                  <span className={s.wChip}>گارانتی تا {data.row.filmEnds}</span>
+                  <span className={s.wChip}>{t("Warranty until {date}", { date: data.row.filmEnds })}</span>
                 )}
               </div>
             </header>
 
             {flags.length > 0 && (
               <div className={s.wFlags} role="note">
-                <b>هشدارها</b>
+                <b>{t("Flags")}</b>
                 {flags.map((flag, i) => (
                   <span key={`${flag}-${i}`} className={s.wFlag}>
-                    {fa(flag)}
+                    {t(FLAG_LABELS[flag] ?? flag)}
                   </span>
                 ))}
               </div>
@@ -291,7 +286,7 @@ export function CustomerWarrantyDialog({
 
             {data.card?.areas && data.card.areas.length > 0 && (
               <section className={s.wGroup}>
-                <h3>نواحی نصب‌شده</h3>
+                <h3>{t("Installed areas")}</h3>
                 <div className={s.wMeta}>
                   {data.card.areas.map((area, i) => (
                     <span key={`${area}-${i}`} className={s.wChip}>
@@ -304,20 +299,20 @@ export function CustomerWarrantyDialog({
 
             {data.card?.description && (
               <p className={s.wNote}>
-                <b>توضیحات محصول</b>
+                <b>{t("Product description")}</b>
                 {data.card.description}
               </p>
             )}
 
             {reviewNote && (
               <p className={s.wNote}>
-                <b>یادداشت بررسی</b>
+                <b>{t("Review note")}</b>
                 {reviewNote}
               </p>
             )}
 
             <section className={s.wGroup}>
-              <h3>عکس‌های نصب</h3>
+              <h3>{t("Installation photos")}</h3>
               <WarrantyPhotos refId={data.ref} />
             </section>
           </>

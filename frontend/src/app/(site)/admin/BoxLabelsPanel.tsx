@@ -2,20 +2,21 @@
 
 import { useEffect, useState, FormEvent } from "react";
 import QRCode from "qrcode";
-import { adminBoxLabels, adminRolls, adminGetSettings, issueBoxLabels, releaseRoll, saveLabelSite, BoxLabel, fa } from "@/lib/api";
+import { adminBoxLabels, adminRolls, adminGetSettings, issueBoxLabels, releaseRoll, saveLabelSite, BoxLabel } from "@/lib/api";
 import styles from "./admin.module.css";
 import labelsStyle from "./labels.module.css";
-import { holderName, queueTransfer } from "./BoxTransfers";
+import { formatHolderName, queueTransfer } from "./BoxTransfers";
 import { useCan } from "./RolesPanel";
 import { printQrLabels } from "./qrPrint";
 import { printBarcodeLabels } from "./barcode";
 import SerialInput from "@/components/SerialInput";
+import { useAdminFmt } from "./AdminKit";
 
 type Roll = { id: string; rollNo?: string | null; modelCode: string; type: "tint" | "ppf"; qc: string; status: string; supplier: string; lengthM: number | null };
 type CoverageSettings = { durations: Record<"tint" | "ppf", { film: number | null }> };
-const message = (error: unknown) => error instanceof Error ? fa(error.message) : fa("The request failed.");
 
 export default function BoxLabelsPanel({ onSettings }: { onSettings: () => void }) {
+  const { t, n, rtl, err: fmtErr } = useAdminFmt();
   const can = useCan();
   // Issuing cards (and the full carton details) is its own permission; moving cartons is another.
   const canManage = can("labels.edit");
@@ -35,6 +36,8 @@ export default function BoxLabelsPanel({ onSettings }: { onSettings: () => void 
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [coverage, setCoverage] = useState<CoverageSettings | null>(null);
 
+  const holderName = (holder: string | null, phone?: string | null) => formatHolderName(t, holder, phone);
+
   async function load() {
     const result = await adminBoxLabels();
     setLabels(result.labels); setSite(result.siteUrl); setSmsReady(result.smsConfigured);
@@ -46,7 +49,7 @@ export default function BoxLabelsPanel({ onSettings }: { onSettings: () => void 
     setLoaded(true);
   }
   useEffect(() => {
-    Promise.resolve().then(load).catch(ex => { setError(message(ex)); setLoaded(true); });
+    Promise.resolve().then(load).catch(ex => { setError(fmtErr(ex, "The request failed.")); setLoaded(true); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -56,9 +59,9 @@ export default function BoxLabelsPanel({ onSettings }: { onSettings: () => void 
     // The ROLL NO stays on the carton barcode for the authenticity check and transfers.
     Promise.all(labels.filter(label => selected.includes(label.id) && label.rollId).map(async label =>
       [label.id, await QRCode.toDataURL(label.rollId!, { errorCorrectionLevel: "M", margin: 4, scale: 8 })] as const
-    )).then(entries => { if (!cancelled) setPreviews(Object.fromEntries(entries)); }).catch(ex => { if (!cancelled) setError(message(ex)); });
+    )).then(entries => { if (!cancelled) setPreviews(Object.fromEntries(entries)); }).catch(ex => { if (!cancelled) setError(fmtErr(ex)); });
     return () => { cancelled = true; };
-  }, [labels, selected, canManage]);
+  }, [labels, selected, canManage, fmtErr]);
 
   async function create(event: FormEvent) {
     event.preventDefault(); setError(""); setBusy(true);
@@ -66,12 +69,12 @@ export default function BoxLabelsPanel({ onSettings }: { onSettings: () => void 
       const result = await issueBoxLabels(rollId, serials);
       setSerials([]);
       await load(); setSelected(result.labels.map(label => label.id));
-    } catch (ex) { setError(message(ex)); } finally { setBusy(false); }
+    } catch (ex) { setError(fmtErr(ex)); } finally { setBusy(false); }
   }
 
   const sizeOk = () => {
     if (width < 60 || width > 150 || height < 40 || height > 150 || !Number.isFinite(width + height)) {
-      setError(fa("Label size must be 60–150 mm wide and 40–150 mm high.")); return false;
+      setError(t("Label size must be 60–150 mm wide and 40–150 mm high.")); return false;
     }
     return true;
   };
@@ -81,7 +84,7 @@ export default function BoxLabelsPanel({ onSettings }: { onSettings: () => void 
   async function printBarcodes() {
     setError("");
     if (!sizeOk()) return;
-    if (!validSelection.length) { setError("ROLL NOهای موردنظر را انتخاب کنید."); return; }
+    if (!validSelection.length) { setError(t("Select the ROLL NOs to print.")); return; }
     await printBarcodeLabels(width, height, validSelection.map(label => ({ serial: label.id, lines: [`${label.product} · ${label.type.toUpperCase()}`] })));
   }
 
@@ -90,90 +93,91 @@ export default function BoxLabelsPanel({ onSettings }: { onSettings: () => void 
     setError("");
     if (!sizeOk()) return;
     const chosen = validSelection;
-    if (!chosen.length || chosen.some(label => !previews[label.id])) { setError(fa("Select unused labels and wait for their QR previews.")); return; }
+    if (!chosen.length || chosen.some(label => !previews[label.id])) { setError(t("Select unused labels and wait for their QR previews.")); return; }
     await printQrLabels("Solarzed warranty cards", width, height, chosen.map(label => ({
       qr: previews[label.id], alt: `Serial Number ${label.rollId}`, title: "SERIAL NUMBER",
       lines: [`S/N: ${label.rollId!}`, `${label.product} · ${label.type.toUpperCase()}`],
-      footer: "Your installer registers this warranty",
+      footer: t("Your installer registers this warranty"),
     })));
   }
 
   const roll = rolls.find(item => item.id === rollId);
   const validSupplier = !!roll && /^[A-Za-z]{3}$/.test(roll.supplier.trim());
   const period = roll && coverage?.durations[roll.type];
-  const selectBox = (label: BoxLabel) => <input aria-label={`${fa("Select")} ${label.id}`} type="checkbox" disabled={!!label.activatedAt} checked={selected.includes(label.id)} onChange={event => setSelected(items => event.target.checked ? [...items, label.id] : items.filter(id => id !== label.id))} />;
-  const sizeFields = <div className={labelsStyle.sizes}><label>{fa("Width (mm)")}<input type="number" min={60} max={150} value={width} onChange={event => setWidth(Number(event.target.value))} /></label><label>{fa("Height (mm)")}<input type="number" min={40} max={150} value={height} onChange={event => setHeight(Number(event.target.value))} /></label></div>;
-  const barcodeButton = <button type="button" className={styles.btnPrimary} onClick={() => { printBarcodes().catch(ex => setError(message(ex))); }} disabled={busy || !validSelection.length}>چاپ بارکد روی کارتن ({validSelection.length.toLocaleString("fa-IR")})</button>;
+  const selectBox = (label: BoxLabel) => <input aria-label={`${t("Select")} ${label.id}`} type="checkbox" disabled={!!label.activatedAt} checked={selected.includes(label.id)} onChange={event => setSelected(items => event.target.checked ? [...items, label.id] : items.filter(id => id !== label.id))} />;
+  const sizeFields = <div className={labelsStyle.sizes}><label>{t("Width (mm)")}<input type="number" min={60} max={150} value={width} onChange={event => setWidth(Number(event.target.value))} /></label><label>{t("Height (mm)")}<input type="number" min={40} max={150} value={height} onChange={event => setHeight(Number(event.target.value))} /></label></div>;
+  const barcodeButton = <button type="button" className={styles.btnPrimary} onClick={() => { printBarcodes().catch(ex => setError(fmtErr(ex))); }} disabled={busy || !validSelection.length}>{t("Print carton barcode ({n})", { n: n(validSelection.length) })}</button>;
+  const transferArrow = rtl ? " ←" : " →";
 
   // Carton operators see the box serial only: they can print the outside barcode but never the warranty card.
   if (!canManage) {
     return (
       <section>
-        <header className={styles.panelHead}><div><span className={styles.eyebrow}>بارکد ROLL NO</span><h1>{fa("Box serials")}</h1></div>
-          <button type="button" className={styles.ghost} onClick={() => load().catch(ex => setError(message(ex)))}>{fa("Refresh")}</button>
+        <header className={styles.panelHead}><div><span className={styles.eyebrow}>{t("ROLL NO barcode")}</span><h1>{t("Box serials")}</h1></div>
+          <button type="button" className={styles.ghost} onClick={() => load().catch(ex => setError(fmtErr(ex)))}>{t("Refresh")}</button>
         </header>
         {error && <p role="alert" className={labelsStyle.error}>{error}</p>}
         <div className={`${styles.card} ${styles.adminForm}`}>
-          <h2>چاپ بارکد ROLL NO روی کارتن</h2>
+          <h2>{t("Print carton ROLL NO barcode")}</h2>
           {sizeFields}
           {barcodeButton}
         </div>
         <div className={`${styles.card} ${labelsStyle.list}`}>
-          <h2>فقط ROLL NO (بدون کارت گارانتی و کد گارانتی)</h2>
+          <h2>{t("ROLL NO only (no warranty card or code)")}</h2>
           <div className={labelsStyle.scroll}><table className={styles.table}>
-            <thead><tr><th>{fa("Select")}</th><th>{fa("Box serial")}</th><th>{fa("Status")}</th><th>{fa("Holder")}</th></tr></thead>
+            <thead><tr><th>{t("Select")}</th><th>{t("Box serial")}</th><th>{t("Status")}</th><th>{t("Holder")}</th></tr></thead>
             <tbody>{labels.map(label => <tr key={label.id}>
               <td>{selectBox(label)}</td>
               <td><code dir="ltr">{label.id}</code></td>
-              <td>{label.activatedAt ? fa("Activated") : "صادر شده"}</td>
+              <td>{label.activatedAt ? t("Activated") : t("Issued")}</td>
               <td>{holderName(label.holder, label.holderPhone)}</td>
             </tr>)}</tbody>
           </table></div>
-          {loaded && !labels.length && <p className={styles.empty}>{fa("No box labels issued yet.")}</p>}
+          {loaded && !labels.length && <p className={styles.empty}>{t("No box labels issued yet.")}</p>}
         </div>
-        {canTransfer && <div style={{ marginTop: 16 }}><button type="button" className={styles.btnPrimary} disabled={!validSelection.length} onClick={() => queueTransfer(validSelection.map(label => label.id))}>ارسال رول‌های انتخاب‌شده ({validSelection.length.toLocaleString("fa-IR")}) ←</button></div>}
+        {canTransfer && <div style={{ marginTop: 16 }}><button type="button" className={styles.btnPrimary} disabled={!validSelection.length} onClick={() => queueTransfer(validSelection.map(label => label.id))}>{t("Transfer selected rolls ({n})", { n: n(validSelection.length) })}{transferArrow}</button></div>}
       </section>
     );
   }
 
   return (
     <section>
-      <header className={styles.panelHead}><div><span className={styles.eyebrow}>بارکد ROLL NO و کارت گارانتی</span><h1>برچسب کارتن و کارت گارانتی</h1></div></header>
+      <header className={styles.panelHead}><div><span className={styles.eyebrow}>{t("ROLL NO barcode & warranty card")}</span><h1>{t("Carton labels & warranty cards")}</h1></div></header>
       {error && <p role="alert" className={labelsStyle.error}>{error}</p>}
-      {loaded && !smsReady && <p role="status" className={labelsStyle.notice}>پیامک هنوز متصل نیست. برچسب‌ها و کارت‌ها را می‌توانید آماده کنید، اما نمایندگان و مشتریان تا اتصال پیامک نمی‌توانند وارد سایت شوند.</p>}
+      {loaded && !smsReady && <p role="status" className={labelsStyle.notice}>{t("SMS is not connected yet. Labels and cards can be prepared, but dealers and customers cannot sign in until SMS is connected.")}</p>}
       <div className={labelsStyle.columns}>
         <form className={`${styles.card} ${styles.adminForm}`} onSubmit={create}>
-          <h2>ساخت برچسب برای کارتن‌ها</h2>
-          <p className={labelsStyle.help}>بارکد ROLL NO روی هر کارتن را اسکن کنید (مثلاً CPT30614374). برای هر کارتن یک کارت گارانتی با کد ۷ رقمی ساخته می‌شود که داخل همان کارتن قرار می‌گیرد. دورهٔ گارانتی از تنظیمات کپی می‌شود.</p>
-          <label>{fa("Product roll")}<select required value={rollId} onChange={event => { setRollId(event.target.value); const picked = rolls.find(item => item.id === event.target.value); if (picked?.rollNo) setSerials([picked.rollNo]); }}><option value="">{fa("Select a roll")}</option>{rolls.map(item => <option key={item.id} value={item.id}>{item.id}{item.rollNo ? ` · ${item.rollNo}` : ""} · {item.qc} · {item.status}</option>)}</select></label>
-          {roll && !period?.film && <div className={labelsStyle.notice}>{fa("Set the approved warranty period for")} {roll.type === "tint" ? fa("Window film") : "PPF"} {fa("before generating labels.")} <button type="button" className={styles.ghost} onClick={onSettings}>{fa("Open coverage settings")}</button></div>}
-          {roll?.qc === "approved" && roll.status === "instock" && <><p className={labelsStyle.help}>{fa("You can generate and print QR labels now. Mark the roll as shipped when it is ready for customers to activate.")}</p><button type="button" className={styles.ghost} disabled={busy} onClick={async () => { setBusy(true); setError(""); try { await releaseRoll(roll.id); await load(); } catch (ex) { setError(message(ex)); } finally { setBusy(false); } }}>{fa("Mark roll as shipped — enable customer activation")}</button></>}
-          {roll && <p className={labelsStyle.help}>{validSupplier ? <>کد کارخانه (از تأمین‌کنندهٔ رول): <code dir="ltr">{roll.supplier.trim().toUpperCase()}</code> — در انتهای QR کارت گارانتی می‌آید.</> : "کد سه‌حرفی تأمین‌کننده را در موجودی رول اصلاح کنید."} {(roll.lengthM ?? 0) > 0 ? ` طول هر رول: ${roll.lengthM} متر.` : " طول رول را در موجودی ثبت کنید."}</p>}
-          <SerialInput label="ROLL NO (با بارکدخوان، تایپ یا فایل اکسل)" value={serials} onChange={setSerials} />
-          <button className={styles.btnPrimary} disabled={busy || !loaded || !roll || !period?.film || roll.qc !== "approved" || roll.status === "void" || !validSupplier || !(roll.lengthM && roll.lengthM > 0) || !serials.length || serials.length > 200}>{busy ? fa("Working…") : "ساخت برچسب و کارت گارانتی"}</button>
+          <h2>{t("Create labels for cartons")}</h2>
+          <p className={labelsStyle.help}>{t("Scan the ROLL NO barcode on each carton (e.g. CPT30614374). A warranty card with a 7-digit code is created for each carton to place inside. Coverage periods are copied from Settings.")}</p>
+          <label>{t("Product roll")}<select required value={rollId} onChange={event => { setRollId(event.target.value); const picked = rolls.find(item => item.id === event.target.value); if (picked?.rollNo) setSerials([picked.rollNo]); }}><option value="">{t("Select a roll")}</option>{rolls.map(item => <option key={item.id} value={item.id}>{item.id}{item.rollNo ? ` · ${item.rollNo}` : ""} · {item.qc} · {item.status}</option>)}</select></label>
+          {roll && !period?.film && <div className={labelsStyle.notice}>{t("Set the approved warranty period for {type} before generating labels.", { type: roll.type === "tint" ? t("Window film") : "PPF" })} <button type="button" className={styles.ghost} onClick={onSettings}>{t("Open coverage settings")}</button></div>}
+          {roll?.qc === "approved" && roll.status === "instock" && <><p className={labelsStyle.help}>{t("You can generate and print QR labels now. Mark the roll as shipped when it is ready for customers to activate.")}</p><button type="button" className={styles.ghost} disabled={busy} onClick={async () => { setBusy(true); setError(""); try { await releaseRoll(roll.id); await load(); } catch (ex) { setError(fmtErr(ex)); } finally { setBusy(false); } }}>{t("Mark roll as shipped — enable customer activation")}</button></>}
+          {roll && <p className={labelsStyle.help}>{validSupplier ? <>{t("Factory code (from roll supplier):")} <code dir="ltr">{roll.supplier.trim().toUpperCase()}</code> — {t("appended to the end of the warranty card QR.")}</> : t("Fix the 3-letter supplier code in roll inventory.")} {(roll.lengthM ?? 0) > 0 ? t("Roll length: {n} m.", { n: roll.lengthM }) : t("Set the roll length in inventory.")}</p>}
+          <SerialInput label={t("ROLL NO (scanner, typing or Excel file)")} value={serials} onChange={setSerials} />
+          <button className={styles.btnPrimary} disabled={busy || !loaded || !roll || !period?.film || roll.qc !== "approved" || roll.status === "void" || !validSupplier || !(roll.lengthM && roll.lengthM > 0) || !serials.length || serials.length > 200}>{busy ? t("Working…") : t("Create labels & warranty cards")}</button>
         </form>
         <div className={`${styles.card} ${styles.adminForm}`}>
-          <h2>{fa("Print setup")}</h2>
-          <label>{fa("Public website")}<input type="url" dir="ltr" value={site} onChange={event => setSite(event.target.value)} /></label>
-          <button type="button" className={styles.ghost} disabled={busy || !loaded} onClick={async () => { setBusy(true); setError(""); try { await saveLabelSite(site); await load(); } catch (ex) { setError(message(ex)); } finally { setBusy(false); } }}>{fa("Save QR website")}</button>
+          <h2>{t("Print setup")}</h2>
+          <label>{t("Public website")}<input type="url" dir="ltr" value={site} onChange={event => setSite(event.target.value)} /></label>
+          <button type="button" className={styles.ghost} disabled={busy || !loaded} onClick={async () => { setBusy(true); setError(""); try { await saveLabelSite(site); await load(); } catch (ex) { setError(fmtErr(ex)); } finally { setBusy(false); } }}>{t("Save QR website")}</button>
           {sizeFields}
-          <p className={labelsStyle.help}>بارکد ROLL NO که روی کارتن چاپ شده برای انتقال به فروشنده و نصاب است؛ برای کارتن‌هایی که این بارکد را ندارند می‌توانید بارکد چاپ کنید. کارت گارانتی داخل کارتن گذاشته می‌شود؛ QR آن فقط Serial Number رول است (مثلاً SZ-CPT30614374-2611-4827153-ABC) و نصابی که رول دستش است با آن گارانتی را فعال می‌کند. ROLL NO فقط برای اصالت کالا و انتقال کارتن است. کاغذ هم‌اندازه، مقیاس ۱۰۰٪ و بدون سربرگ/پاورقی مرورگر چاپ کنید.</p>
+          <p className={labelsStyle.help}>{t("The ROLL NO barcode printed on the carton is used for seller and installer transfers; you can print barcodes for cartons without one. The warranty card goes inside the carton; its QR holds only the roll Serial Number (e.g. SZ-CPT30614374-2611-4827153-ABC) and the installer scans it to activate the warranty. Print with matching paper size, 100% scale and no browser headers/footers.")}</p>
           {barcodeButton}
-          <button type="button" className={styles.btnPrimary} onClick={() => { printCards().catch(ex => setError(message(ex))); }} disabled={busy || !validSelection.length || validSelection.some(label => !previews[label.id])}>چاپ کارت گارانتی داخل کارتن ({validSelection.length.toLocaleString("fa-IR")})</button>
+          <button type="button" className={styles.btnPrimary} onClick={() => { printCards().catch(ex => setError(fmtErr(ex))); }} disabled={busy || !validSelection.length || validSelection.some(label => !previews[label.id])}>{t("Print inside-carton warranty cards ({n})", { n: n(validSelection.length) })}</button>
         </div>
       </div>
       <div className={`${styles.card} ${labelsStyle.list}`}>
-        <h2>{fa("Issued labels")}</h2>
-        <div className={labelsStyle.scroll}><table className={styles.table}><thead><tr><th>{fa("Select")}</th><th>{fa("Box serial")}</th><th>کد کارت گارانتی</th><th>{fa("Product / roll")}</th><th>مانده (متر)</th><th>{fa("Status")}</th><th>{fa("Holder")}</th><th>{fa("Warranty")}</th></tr></thead><tbody>{labels.map(label => <tr key={label.id}>
-          <td>{selectBox(label)}</td><td><code dir="ltr">{label.id}</code></td><td><code dir="ltr">{label.fullCode ?? "—"}</code></td><td>{label.product}<br /><small>{label.rollId}</small></td><td>{label.remainingLengthM ?? "—"}</td><td>{label.activatedAt ? fa("Activated") : rolls.find(item => item.id === label.rollId)?.status === "instock" ? fa("Awaiting shipment") : fa("Unused")}</td><td>{holderName(label.holder, label.holderPhone)}</td><td><code dir="ltr">{label.warrantyCode ?? "—"}</code></td>
+        <h2>{t("Issued labels")}</h2>
+        <div className={labelsStyle.scroll}><table className={styles.table}><thead><tr><th>{t("Select")}</th><th>{t("Box serial")}</th><th>{t("Warranty card code")}</th><th>{t("Product / roll")}</th><th>{t("Left (m)")}</th><th>{t("Status")}</th><th>{t("Holder")}</th><th>{t("Warranty")}</th></tr></thead><tbody>{labels.map(label => <tr key={label.id}>
+          <td>{selectBox(label)}</td><td><code dir="ltr">{label.id}</code></td><td><code dir="ltr">{label.fullCode ?? "—"}</code></td><td>{label.product}<br /><small>{label.rollId}</small></td><td>{label.remainingLengthM ?? "—"}</td><td>{label.activatedAt ? t("Activated") : rolls.find(item => item.id === label.rollId)?.status === "instock" ? t("Awaiting shipment") : t("Unused")}</td><td>{holderName(label.holder, label.holderPhone)}</td><td><code dir="ltr">{label.warrantyCode ?? "—"}</code></td>
         </tr>)}</tbody></table></div>
-        {loaded && !labels.length && <p className={styles.empty}>{fa("No box labels issued yet.")}</p>}
+        {loaded && !labels.length && <p className={styles.empty}>{t("No box labels issued yet.")}</p>}
       </div>
-      {canTransfer && <div style={{ marginTop: 16 }}><button type="button" className={styles.btnPrimary} disabled={!validSelection.length} onClick={() => queueTransfer(validSelection.map(label => label.id))}>ارسال رول‌های انتخاب‌شده ({validSelection.length.toLocaleString("fa-IR")}) ←</button></div>}
+      {canTransfer && <div style={{ marginTop: 16 }}><button type="button" className={styles.btnPrimary} disabled={!validSelection.length} onClick={() => queueTransfer(validSelection.map(label => label.id))}>{t("Transfer selected rolls ({n})", { n: n(validSelection.length) })}{transferArrow}</button></div>}
       <div className={labelsStyle.previews}>{validSelection.map(label => <article key={label.id} className={labelsStyle.preview}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {previews[label.id] && <img src={previews[label.id]} alt={`QR ${label.id}`} width={150} height={150} />}
-        <div><b>SOLARZED · کارت گارانتی</b><p>{label.product} · {label.type.toUpperCase()}</p><p>Serial Number</p><code dir="ltr">{label.rollId}</code><p>نصاب Serial Number را اسکن یا تایپ می‌کند ← ثبت گارانتی برای موبایل مشتری</p></div>
+        <div><b>SOLARZED · {t("Warranty card")}</b><p>{label.product} · {label.type.toUpperCase()}</p><p>Serial Number</p><code dir="ltr">{label.rollId}</code><p>{t("Installer scans or types Serial Number → registers warranty to customer mobile")}</p></div>
       </article>)}</div>
     </section>
   );

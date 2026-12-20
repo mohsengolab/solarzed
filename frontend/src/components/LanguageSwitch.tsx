@@ -26,9 +26,6 @@ export default function LanguageSwitch({ className, label, current }: { classNam
     else if (next !== lang) router.refresh();
   }
 
-  // The admin panel is Persian only.
-  if (path.startsWith("/admin")) return null;
-
   return <label className={className} title={LANG_NAMES[lang]}>
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
       <circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20" />

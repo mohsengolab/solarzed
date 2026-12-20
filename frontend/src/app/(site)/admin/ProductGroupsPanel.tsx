@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { productGroups, saveProductGroup, deleteProductGroup, type ProductGroup } from "@/lib/api";
-import { errorText } from "./AdminKit";
+import { useAdminFmt } from "./AdminKit";
 import { useCan } from "./RolesPanel";
 import s from "./admin.module.css";
 
 export function ProductGroupsPanel() {
+  const { t, n, err: fmtErr } = useAdminFmt();
   const can = useCan();
   const canEdit = can("products.edit");
 
@@ -29,11 +30,11 @@ export function ProductGroupsPanel() {
       setItems(res.items);
       setError(null);
     } catch (e) {
-      setError(errorText(e, "خطا در بارگذاری گروه‌های محصول."));
+      setError(fmtErr(e, "Failed to load product groups."));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fmtErr]);
 
   useEffect(() => {
     // Load after the first paint; the list's state is set when the request answers.
@@ -66,7 +67,7 @@ export function ProductGroupsPanel() {
 
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError("نام گروه الزامی است.");
+      setError(t("Group name is required."));
       return;
     }
 
@@ -83,16 +84,16 @@ export function ProductGroupsPanel() {
       );
       resetForm();
       await load();
-      setStatus("ذخیره شد.");
+      setStatus(t("Saved."));
     } catch (err) {
-      setError(errorText(err, "خطا در ذخیره گروه."));
+      setError(fmtErr(err, "Failed to save group."));
     } finally {
       setSaving(false);
     }
   }
 
   async function handleDelete(group: ProductGroup) {
-    if (!window.confirm(`گروه «${group.name}» حذف شود؟`)) {
+    if (!window.confirm(t("Delete group “{name}”?", { name: group.name }))) {
       return;
     }
     setError(null);
@@ -105,23 +106,23 @@ export function ProductGroupsPanel() {
       }
       await load();
     } catch (err) {
-      setError(errorText(err, "خطا در حذف گروه."));
+      setError(fmtErr(err, "Failed to delete group."));
     } finally {
       setDeletingId(null);
     }
   }
 
   return (
-    <section dir="rtl">
+    <section>
       <header className={s.panelHead}>
         <div>
-          <span className={s.eyebrow}>محصولات</span>
-          <h1>گروه‌های محصول</h1>
+          <span className={s.eyebrow}>{t("Products")}</span>
+          <h1>{t("Product groups")}</h1>
         </div>
       </header>
 
       <p className={s.empty}>
-        هر مدل فیلم در «محصولات» زیر یک گروه قرار می‌گیرد و هنگام دریافت رول، ابتدا گروه و سپس مدل انتخاب می‌شود.
+        {t("Each film model in Products belongs to a group. When receiving rolls, select the group first and then the model.")}
       </p>
 
       {error && (
@@ -135,11 +136,11 @@ export function ProductGroupsPanel() {
       {canEdit && (
         <article className={s.card}>
           <form className={s.adminForm} onSubmit={handleSubmit}>
-            <h2>{editingId === null ? "گروه جدید" : "ویرایش گروه"}</h2>
+            <h2>{editingId === null ? t("New group") : t("Edit group")}</h2>
 
             <div className={s.row2}>
               <label>
-                نام گروه
+                {t("Group name")}
                 <input
                   type="text"
                   value={name}
@@ -150,19 +151,19 @@ export function ProductGroupsPanel() {
               </label>
 
               <label>
-                نوع
+                {t("Type")}
                 <select
                   value={type}
                   onChange={(e) => setType(e.target.value === "ppf" ? "ppf" : "tint")}
                 >
-                  <option value="tint">فیلم شیشه</option>
+                  <option value="tint">{t("Window film")}</option>
                   <option value="ppf">PPF</option>
                 </select>
               </label>
             </div>
 
             <label>
-              توضیحات
+              {t("Description")}
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -171,18 +172,18 @@ export function ProductGroupsPanel() {
               />
             </label>
 
-            <label>
+            <label className={s.switch}>
               <input
                 type="checkbox"
                 checked={archived}
                 onChange={(e) => setArchived(e.target.checked)}
               />
-              بایگانی‌شده
+              {t("Archived")}
             </label>
 
-            <div>
+            <div className={s.filters}>
               <button type="submit" className={s.btnPrimary} disabled={saving}>
-                {saving ? "در حال ذخیره…" : "ذخیره"}
+                {saving ? t("Saving…") : t("Save")}
               </button>
               {editingId !== null && (
                 <button
@@ -191,7 +192,7 @@ export function ProductGroupsPanel() {
                   onClick={resetForm}
                   disabled={saving}
                 >
-                  انصراف
+                  {t("Cancel")}
                 </button>
               )}
             </div>
@@ -201,34 +202,34 @@ export function ProductGroupsPanel() {
 
       <article className={s.card}>
         {loading ? (
-          <p className={s.empty}>در حال بارگذاری…</p>
+          <p className={s.empty}>{t("Loading…")}</p>
         ) : items.length === 0 ? (
-          <p className={s.empty}>گروهی ثبت نشده است.</p>
+          <p className={s.empty}>{t("No product groups defined.")}</p>
         ) : (
           <table className={s.table}>
             <thead>
               <tr>
-                <th>نام</th>
-                <th>نوع</th>
-                <th>محصولات</th>
-                <th>وضعیت</th>
-                {canEdit && <th>عملیات</th>}
+                <th>{t("Name")}</th>
+                <th>{t("Type")}</th>
+                <th>{t("Products")}</th>
+                <th>{t("Status")}</th>
+                {canEdit && <th>{t("Actions")}</th>}
               </tr>
             </thead>
             <tbody>
               {items.map((group) => (
                 <tr key={group.id}>
                   <td>{group.name}</td>
-                  <td>{group.type === "ppf" ? "PPF" : "فیلم شیشه"}</td>
-                  <td>{group.products.toLocaleString("fa-IR")}</td>
+                  <td>{group.type === "ppf" ? "PPF" : t("Window film")}</td>
+                  <td>{n(group.products)}</td>
                   <td>
                     {group.archived ? (
                       <span className={s.badge} data-tone="rejected">
-                        بایگانی
+                        {t("Archived")}
                       </span>
                     ) : (
                       <span className={s.badge} data-tone="active">
-                        فعال
+                        {t("Active")}
                       </span>
                     )}
                   </td>
@@ -239,7 +240,7 @@ export function ProductGroupsPanel() {
                         className={s.ghost}
                         onClick={() => startEdit(group)}
                       >
-                        ویرایش
+                        {t("Edit")}
                       </button>
                       <button
                         type="button"
@@ -247,7 +248,7 @@ export function ProductGroupsPanel() {
                         onClick={() => void handleDelete(group)}
                         disabled={deletingId === group.id}
                       >
-                        حذف
+                        {t("Delete")}
                       </button>
                     </td>
                   )}

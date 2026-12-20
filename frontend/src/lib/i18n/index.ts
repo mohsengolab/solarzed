@@ -1,11 +1,11 @@
 
 /**
- * Languages of the user-facing site (the languages offered on alibaba.com, plus Persian) (everything except /admin, which stays Persian).
+ * Languages of the user-facing site and admin panel (the languages offered on alibaba.com, plus Persian).
  * The visitor's choice lives in the `sz-lang` cookie so the server renders the right language and direction.
  * Strings are written in English in the code and looked up in the Persian and Arabic tables;
  * a missing entry falls back to English. Use {name} placeholders for values.
  */
-export const LANGS = ["en", "fa", "ar", "zh", "zh-tw", "de", "pt", "es", "fr", "it", "hi", "ru", "ko", "ja", "th", "tr", "nl", "vi", "id", "he"] as const;
+export const LANGS = ["en", "zh", "zh-tw", "de", "pt", "es", "fr", "fa", "it", "ar", "hi", "ru", "ko", "ja", "th", "tr", "nl", "vi", "id", "he"] as const;
 export type Lang = (typeof LANGS)[number];
 export const LANG_COOKIE = "sz-lang";
 export const isLang = (value: unknown): value is Lang => (LANGS as readonly unknown[]).includes(value);
@@ -36,7 +36,7 @@ export const LOCALES: Record<Lang, string> = {
  */
 const TABLES: Partial<Record<Exclude<Lang, "en">, Record<string, string>>> = {};
 export function setTable(lang: Lang, table: Record<string, string> | null | undefined) {
-  if (lang !== "en" && table) TABLES[lang] = table;
+  if (lang !== "en" && table) TABLES[lang] = TABLES[lang] ? { ...TABLES[lang], ...table } : table;
 }
 
 export type Vars = Record<string, string | number | null | undefined>;
@@ -47,7 +47,8 @@ export function translate(lang: Lang, text: string, vars?: Vars): string {
   // The API includes the resend delay in its validation message.
   const wait = table && text.match(/^Please wait (\d+) seconds before requesting another code\.$/);
   if (wait) return translate(lang, "Please wait {n} seconds before requesting another code.", { n: Number(wait[1]) });
-  const out = table && Object.hasOwn(table, text) ? table[text] : text;
+  const norm = table ? text.trim().toLowerCase().replace(/[.!?]+$/, "") : "";
+  const out = table ? (Object.hasOwn(table, text) ? table[text] : Object.hasOwn(table, norm) ? table[norm] : text) : text;
   if (!vars) return out;
   return out.replace(/\{(\w+)\}/g, (all, name: string) => {
     const value = vars[name];

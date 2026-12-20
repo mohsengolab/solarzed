@@ -1,34 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { adminPartnerDetail, adminPartnerPhoto, FA_DATE, IRAN_TZ, type PartnerDetail } from "@/lib/api";
-import { errorText } from "./AdminKit";
-import { formatPhone } from "@/lib/countries";
+import { adminPartnerDetail, adminPartnerPhoto, type PartnerDetail } from "@/lib/api";
+import { useAdminFmt } from "./AdminKit";
+import { countryFromText, formatPhone } from "@/lib/countries";
 import { backdropProps } from "@/components/backdrop";
 import s from "./admin.module.css";
-
-function formatDate(v: string | null): string {
-  if (!v) return "—";
-  return new Date(v).toLocaleDateString(FA_DATE, IRAN_TZ);
-}
-
-function formatDateTime(v: string | null): string {
-  if (!v) return "—";
-  return new Date(v).toLocaleString(FA_DATE, IRAN_TZ);
-}
 
 function statusMeta(status: PartnerDetail["status"]): { label: string; tone: "active" | "pending" | "rejected" } {
   switch (status) {
     case "approved":
-      return { label: "تأییدشده", tone: "active" };
+      return { label: "Approved", tone: "active" };
     case "pending":
-      return { label: "در انتظار", tone: "pending" };
+      return { label: "Pending", tone: "pending" };
     case "suspended":
-      return { label: "تعلیق", tone: "rejected" };
+      return { label: "Suspended", tone: "rejected" };
   }
 }
 
 export function PartnerDetailDialog({ id, onClose }: { id: number; onClose: () => void }) {
+  const { t, lang, n, date, dateTime, err: fmtErr } = useAdminFmt();
   const [detail, setDetail] = useState<PartnerDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,7 +36,7 @@ export function PartnerDetailDialog({ id, onClose }: { id: number; onClose: () =
         }
       } catch (e: unknown) {
         if (!cancelled) {
-          setError(errorText(e, "خطا در بارگذاری جزئیات همکار."));
+          setError(fmtErr(e, "Failed to load partner details."));
           setDetail(null);
         }
       } finally {
@@ -58,7 +49,7 @@ export function PartnerDetailDialog({ id, onClose }: { id: number; onClose: () =
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, fmtErr]);
 
   useEffect(() => {
     if (!detail || detail.photos.length === 0) {
@@ -105,9 +96,10 @@ export function PartnerDetailDialog({ id, onClose }: { id: number; onClose: () =
     ? detail.name ?? ([detail.firstName, detail.lastName].filter(Boolean).join(" ") || "—")
     : "—";
   const displayShopName = detail ? detail.shopName || detail.name || "—" : "—";
-  const initialsSource = detail?.shopName || detail?.name || detail?.firstName || "؟";
-  const initial = initialsSource.trim().charAt(0) || "؟";
+  const initialsSource = detail?.shopName || detail?.name || detail?.firstName || "?";
+  const initial = initialsSource.trim().charAt(0) || "?";
   const emailValue = detail?.contactEmail ?? detail?.email ?? null;
+  const countryDisplay = detail?.country ? (countryFromText(detail.country)?.names[lang] ?? detail.country) : "—";
   const mapUrl =
     detail && detail.latitude !== null && detail.longitude !== null
       ? "https://www.openstreetmap.org/?mlat=" +
@@ -123,13 +115,13 @@ export function PartnerDetailDialog({ id, onClose }: { id: number; onClose: () =
   const badge = detail ? statusMeta(detail.status) : null;
 
   return (
-    <div className={s.dialog} role="dialog" aria-modal="true" aria-label="جزئیات همکار" {...backdropProps(onClose)}>
+    <div className={s.dialog} role="dialog" aria-modal="true" aria-label={t("Partner details")} {...backdropProps(onClose)}>
       <div className={s.dialogInner} style={{ maxWidth: 900, width: "100%" }}>
-        <button type="button" className={s.dialogClose} aria-label="بستن" onClick={onClose}>
+        <button type="button" className={s.dialogClose} aria-label={t("Close")} onClick={onClose}>
           ×
         </button>
 
-        {loading && <p className={s.empty}>در حال بارگذاری…</p>}
+        {loading && <p className={s.empty}>{t("Loading…")}</p>}
 
         {!loading && error && (
           <p role="alert" className={s.errorText}>
@@ -177,7 +169,7 @@ export function PartnerDetailDialog({ id, onClose }: { id: number; onClose: () =
                 <div>{fullName}</div>
                 <div>
                   <span className={s.badge} data-tone={badge.tone}>
-                    {badge.label}
+                    {t(badge.label)}
                   </span>
                 </div>
               </div>
@@ -185,48 +177,48 @@ export function PartnerDetailDialog({ id, onClose }: { id: number; onClose: () =
 
             <div className={s.wGroups}>
               <section className={s.wGroup}>
-                <h3>اطلاعات تماس و هویت</h3>
+                <h3>{t("Contact & identity")}</h3>
                 <dl>
                   <div>
-                    <dt>موبایل</dt>
+                    <dt>{t("Mobile")}</dt>
                     <dd>
                       <span dir="ltr">{formatPhone(detail.phone)}</span>
                     </dd>
                   </div>
                   <div>
-                    <dt>ایمیل</dt>
+                    <dt>{t("Email")}</dt>
                     <dd>{emailValue ? <span dir="ltr">{emailValue}</span> : "—"}</dd>
                   </div>
                   <div>
-                    <dt>کشور</dt>
-                    <dd>{detail.country || "—"}</dd>
+                    <dt>{t("Country")}</dt>
+                    <dd>{countryDisplay}</dd>
                   </div>
                   <div>
-                    <dt>شهر</dt>
+                    <dt>{t("City")}</dt>
                     <dd>{detail.city || "—"}</dd>
                   </div>
                   <div>
-                    <dt>آدرس</dt>
+                    <dt>{t("Address")}</dt>
                     <dd>{detail.address || "—"}</dd>
                   </div>
                   <div>
-                    <dt>شغل</dt>
+                    <dt>{t("Job")}</dt>
                     <dd>{detail.job || "—"}</dd>
                   </div>
                   <div>
-                    <dt>تاریخ عضویت</dt>
-                    <dd>{formatDate(detail.appliedAt ?? detail.createdAt)}</dd>
+                    <dt>{t("Joined date")}</dt>
+                    <dd>{date(detail.appliedAt ?? detail.createdAt)}</dd>
                   </div>
                   <div>
-                    <dt>آخرین ورود</dt>
-                    <dd>{formatDateTime(detail.lastLoginAt)}</dd>
+                    <dt>{t("Last login")}</dt>
+                    <dd>{dateTime(detail.lastLoginAt)}</dd>
                   </div>
                   <div>
-                    <dt>موقعیت</dt>
+                    <dt>{t("Location")}</dt>
                     <dd>
                       {mapUrl ? (
                         <a href={mapUrl} target="_blank" rel="noopener noreferrer">
-                          نمایش روی نقشه
+                          {t("Show on map")}
                         </a>
                       ) : (
                         "—"
@@ -238,9 +230,9 @@ export function PartnerDetailDialog({ id, onClose }: { id: number; onClose: () =
             </div>
 
             <section>
-              <h3>عکس فروشگاه</h3>
+              <h3>{t("Shop photos")}</h3>
               {shopPhotos.length === 0 ? (
-                <p className={s.empty}>عکسی ثبت نشده است.</p>
+                <p className={s.empty}>{t("No photos uploaded.")}</p>
               ) : (
                 <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                   {shopPhotos.map((photo) => {
@@ -251,7 +243,7 @@ export function PartnerDetailDialog({ id, onClose }: { id: number; onClose: () =
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={url}
-                          alt="عکس فروشگاه"
+                          alt={t("Shop photo")}
                           style={{
                             maxWidth: 180,
                             borderRadius: 8,
@@ -267,28 +259,28 @@ export function PartnerDetailDialog({ id, onClose }: { id: number; onClose: () =
 
             <div className={s.kpiGrid}>
               <div className={s.kpiCard}>
-                <div className={s.kpiLabel}>رول خریداری‌شده</div>
-                <div className={s.kpiValue}>{detail.rolls.bought.toLocaleString("fa-IR")}</div>
+                <div className={s.kpiLabel}>{t("Rolls bought")}</div>
+                <div className={s.kpiValue}>{n(detail.rolls.bought)}</div>
               </div>
               <div className={s.kpiCard}>
-                <div className={s.kpiLabel}>رول مصرف‌شده</div>
-                <div className={s.kpiValue}>{detail.rolls.used.toLocaleString("fa-IR")}</div>
+                <div className={s.kpiLabel}>{t("Rolls used")}</div>
+                <div className={s.kpiValue}>{n(detail.rolls.used)}</div>
               </div>
               <div className={s.kpiCard}>
-                <div className={s.kpiLabel}>رول نصب‌نشده</div>
-                <div className={s.kpiValue}>{detail.rolls.notInstalled.toLocaleString("fa-IR")}</div>
+                <div className={s.kpiLabel}>{t("Uninstalled rolls")}</div>
+                <div className={s.kpiValue}>{n(detail.rolls.notInstalled)}</div>
               </div>
             </div>
 
             <section>
-              <h3>رول‌های نصب‌نشده</h3>
+              <h3>{t("Uninstalled rolls")}</h3>
               {detail.rolls.notInstalledRolls.length > 0 ? (
                 <table className={s.table}>
                   <thead>
                     <tr>
                       <th>ROLL NO</th>
-                      <th>مدل</th>
-                      <th>از تاریخ</th>
+                      <th>{t("Model")}</th>
+                      <th>{t("Since")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -298,18 +290,18 @@ export function PartnerDetailDialog({ id, onClose }: { id: number; onClose: () =
                           <code dir="ltr">{roll.rollNo}</code>
                         </td>
                         <td>{roll.product}</td>
-                        <td>{formatDate(roll.heldSince)}</td>
+                        <td>{date(roll.heldSince)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               ) : (
-                <p className={s.empty}>رول نصب‌نشده‌ای ثبت نشده است.</p>
+                <p className={s.empty}>{t("No uninstalled rolls recorded.")}</p>
               )}
             </section>
 
             <section>
-              <h3>رول‌های مصرف‌شده</h3>
+              <h3>{t("Used rolls")}</h3>
               {detail.rolls.usedRollNos.length > 0 ? (
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   {detail.rolls.usedRollNos.map((rollNo) => (
@@ -319,16 +311,16 @@ export function PartnerDetailDialog({ id, onClose }: { id: number; onClose: () =
                   ))}
                 </div>
               ) : (
-                <p className={s.empty}>رول مصرف‌شده‌ای ثبت نشده است.</p>
+                <p className={s.empty}>{t("No used rolls recorded.")}</p>
               )}
             </section>
 
             <section>
-              <h3>گارانتی‌ها</h3>
+              <h3>{t("Warranties")}</h3>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <span className={s.wChip}>تأییدشده: {(detail.warranties.active ?? 0).toLocaleString("fa-IR")}</span>
-                <span className={s.wChip}>در انتظار: {(detail.warranties.pending ?? 0).toLocaleString("fa-IR")}</span>
-                <span className={s.wChip}>برگشتی: {(detail.warranties.rejected ?? 0).toLocaleString("fa-IR")}</span>
+                <span className={s.wChip}>{t("Approved")}: {n(detail.warranties.active ?? 0)}</span>
+                <span className={s.wChip}>{t("Pending")}: {n(detail.warranties.pending ?? 0)}</span>
+                <span className={s.wChip}>{t("Sent back")}: {n(detail.warranties.rejected ?? 0)}</span>
               </div>
             </section>
           </div>

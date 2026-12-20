@@ -47,7 +47,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // English, Persian or Arabic from the sz-lang cookie. /admin keeps its own Persian, right-to-left wrapper.
+  // Active language and direction from the sz-lang cookie (applies across site and /admin).
   const lang = await getLang();
   return (
     <html data-scroll-behavior="smooth" lang={lang} dir={dirOf(lang)} suppressHydrationWarning>
